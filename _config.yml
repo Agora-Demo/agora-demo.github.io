@@ -24,8 +24,6 @@ include:
 
 # Posts configuration
 permalink: /:year/:month/:day/:title/
-paginate: 10
-paginate_path: "/page:num/"
 
 # Defaults
 defaults:

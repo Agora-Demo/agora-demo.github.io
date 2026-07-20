@@ -1,101 +1,115 @@
----
-layout: default
-title: Home
-body_class: index-page
----
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agora — Website Design Options</title>
+  <meta name="description" content="An overview of three design directions for the Agora pro-democracy website. Every theme is wired to the same news content. Open any option to preview it." />
+  <link rel="icon" href="assets/img/favicon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Space Grotesk"', "system-ui", "sans-serif"],
+            sans: ['"Inter"', "system-ui", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
 
-    <!-- Slider Section -->
-    <section id="slider" class="slider section dark-background">
+  <main class="mx-auto max-w-6xl px-6 py-16">
 
-      <div class="container" data-aos="fade-up" data-aos-delay="100">
+    <section>
+      <h2 class="font-display text-sm font-bold uppercase tracking-[0.2em] text-slate-400">The three options</h2>
+      <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
 
-        <div class="swiper init-swiper">
-
-          <script type="application/json" class="swiper-config">
-            {
-              "loop": true,
-              "speed": 600,
-              "autoplay": {
-                "delay": 5000
-              },
-              "slidesPerView": "auto",
-              "centeredSlides": true,
-              "pagination": {
-                "el": ".swiper-pagination",
-                "type": "bullets",
-                "clickable": true
-              },
-              "navigation": {
-                "nextEl": ".swiper-button-next",
-                "prevEl": ".swiper-button-prev"
-              }
-            }
-          </script>
-
-          <div class="swiper-wrapper">
-            {% assign featured_posts = site.posts | where: "featured", true | limit: 4 %}
-            {% for post in featured_posts %}
-            <div class="swiper-slide" style="background-image: url('{{ site.baseurl }}/{{ post.featured_image }}');">
-              <div class="content">
-                <h2><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h2>
-                <p>{{ post.excerpt }}</p>
-              </div>
+        <!-- Option 1 · Classic -->
+        <a href="original/index.html" class="group block rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-xl hover:-translate-y-1 transition">
+          <div class="h-44 bg-[#0d1b2a] relative flex items-center px-8">
+            <div>
+              <span class="text-sky-400 font-bold uppercase tracking-widest text-xs">01</span>
+              <div class="mt-1 text-white text-3xl font-bold leading-none" style="font-family:'EB Garamond',Georgia,serif">Agora</div>
+              <div class="mt-1 text-white/50 text-sm">Bootstrap news/blog theme</div>
             </div>
-            {% endfor %}
+            <div class="absolute bottom-4 right-6 flex gap-1.5">
+              <span class="h-4 w-4 rounded bg-[#0d1b2a] border border-white/30"></span><span class="h-4 w-4 rounded bg-sky-500"></span><span class="h-4 w-4 rounded bg-white/20"></span>
+            </div>
           </div>
+          <div class="p-7">
+            <h2 class="font-display text-xl font-bold">Classic blog</h2>
+            <p class="mt-2 text-slate-600 text-sm leading-relaxed">The Bootstrap-based news/blog theme this repo started from — a featured-post slider, a trending grid, and Markdown-driven posts, plus matching About &amp; Contact pages.</p>
+            <ul class="mt-4 flex flex-wrap gap-1.5 text-xs">
+              <span class="rounded bg-slate-100 px-2 py-1">Bootstrap 5 / Jekyll</span>
+              <span class="rounded bg-slate-100 px-2 py-1">Blog-driven</span>
+              <span class="rounded bg-slate-100 px-2 py-1">Content template</span>
+            </ul>
+            <p class="mt-5 text-sm font-semibold text-sky-600 group-hover:underline underline-offset-4">Open preview →</p>
+          </div>
+        </a>
 
-          <div class="swiper-button-next"></div>
-          <div class="swiper-button-prev"></div>
+        <!-- Option 2 · Groundswell -->
+        <a href="designs/groundswell.html" class="group block rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-xl hover:-translate-y-1 transition">
+          <div class="h-44 bg-[#fdf6ec] relative flex items-center px-8">
+            <div>
+              <span class="text-[#e08a1a] font-bold uppercase tracking-widest text-xs">02</span>
+              <div class="mt-1 text-[#1f6f43] text-3xl leading-none font-semibold" style="font-family:Georgia,serif">Groundswell</div>
+            </div>
+            <div class="absolute bottom-4 right-6 flex gap-1.5">
+              <span class="h-4 w-4 rounded-full bg-[#1f6f43]"></span><span class="h-4 w-4 rounded-full bg-[#f4a638]"></span><span class="h-4 w-4 rounded-full bg-[#2a2118]"></span>
+            </div>
+          </div>
+          <div class="p-7">
+            <h2 class="font-display text-xl font-bold">Community &amp; local organizing</h2>
+            <p class="mt-2 text-slate-600 text-sm leading-relaxed">Warm, human, welcoming. Leads with “find your chapter” search and a local map, real neighbor stories, and low-barrier ways to get involved. Belonging over urgency.</p>
+            <ul class="mt-4 flex flex-wrap gap-1.5 text-xs">
+              <span class="rounded bg-slate-100 px-2 py-1">Warm / rounded</span>
+              <span class="rounded bg-slate-100 px-2 py-1">Chapter finder</span>
+              <span class="rounded bg-slate-100 px-2 py-1">People-forward</span>
+            </ul>
+            <p class="mt-5 text-sm font-semibold text-[#1f6f43] group-hover:underline underline-offset-4">Open preview →</p>
+          </div>
+        </a>
 
-          <div class="swiper-pagination"></div>
-        </div>
+        <!-- Option 3 · Minimalist -->
+        <a href="designs/assembly.html" class="group block rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-xl hover:-translate-y-1 transition">
+          <div class="h-44 bg-[#fbfbf9] relative flex items-center px-8 border-b border-[#0f0f0f]">
+            <div>
+              <span class="text-[#ff3b1f] font-bold uppercase tracking-widest text-xs">03</span>
+              <div class="mt-1 text-[#0f0f0f] font-display text-4xl font-extrabold uppercase leading-none tracking-tight">Assembly<span class="text-[#ff3b1f]">.</span></div>
+            </div>
+            <div class="absolute bottom-4 right-6 flex gap-1.5">
+              <span class="h-4 w-4 rounded bg-[#0f0f0f]"></span><span class="h-4 w-4 rounded bg-[#ff3b1f]"></span><span class="h-4 w-4 rounded bg-[#fbfbf9] border border-slate-300"></span>
+            </div>
+          </div>
+          <div class="p-7">
+            <h2 class="font-display text-xl font-bold">Minimalist manifesto</h2>
+            <p class="mt-2 text-slate-600 text-sm leading-relaxed">Swiss / international typographic style — huge type, hairline grids, generous whitespace, one bold accent. Leads with numbered principles. Confident and design-forward; substance over decoration.</p>
+            <ul class="mt-4 flex flex-wrap gap-1.5 text-xs">
+              <span class="rounded bg-slate-100 px-2 py-1">Monochrome + accent</span>
+              <span class="rounded bg-slate-100 px-2 py-1">Typography-led</span>
+              <span class="rounded bg-slate-100 px-2 py-1">Principles-first</span>
+            </ul>
+            <p class="mt-5 text-sm font-semibold text-[#ff3b1f] group-hover:underline underline-offset-4">Open preview →</p>
+          </div>
+        </a>
 
       </div>
+    </section>
+  </main>
 
-    </section><!-- /Slider Section -->
-
-    <!-- Trending Category Section -->
-    <section id="trending-category" class="trending-category section">
-
-      <div class="container" data-aos="fade-up" data-aos-delay="100">
-
-        <div class="container" data-aos="fade-up">
-          <div class="row g-5">
-            <div class="col-lg-4">
-              {% assign first_post = site.posts | first %}
-              {% if first_post %}
-              {% include post-card-large.html post=first_post %}
-              {% endif %}
-            </div>
-
-            <div class="col-lg-8">
-              <div class="row g-5">
-                <!-- Column 1: Posts 2-4 -->
-                <div class="col-lg-4 border-start custom-border">
-                  {% for post in site.posts offset: 1 limit: 3 %}
-                  {% include post-card-small.html post=post %}
-                  {% endfor %}
-                </div>
-
-                <!-- Column 2: Posts 5-7 -->
-                <div class="col-lg-4 border-start custom-border">
-                  {% for post in site.posts offset: 4 limit: 3 %}
-                  {% include post-card-small.html post=post %}
-                  {% endfor %}
-                </div>
-
-                <!-- Column 3: Posts 8-10 -->
-                <div class="col-lg-4 border-start custom-border">
-                  {% for post in site.posts offset: 7 limit: 3 %}
-                  {% include post-card-small.html post=post %}
-                  {% endfor %}
-                </div>
-              </div>
-            </div>
-
-          </div> <!-- End .row -->
-        </div>
-
-      </div>
-
-    </section><!-- /Trending Category Section -->
+  <footer class="border-t border-slate-200 bg-white">
+    <div class="mx-auto max-w-6xl px-6 py-8 text-sm text-slate-500 flex flex-wrap items-center justify-between gap-3">
+      <span>Agora · design-options showcase · deployed on GitHub Pages</span>
+      <span>3 design directions, one shared news source · built with Tailwind CSS</span>
+    </div>
+  </footer>
+</body>
+</html>

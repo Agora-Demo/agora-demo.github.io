@@ -1,0 +1,217 @@
+---
+layout: null
+permalink: /designs/assembly.html
+---
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agora — Concept 6: Assembly</title>
+  <meta name="description" content="Design proposal for Agora: a stark, typography-driven Swiss-minimalist manifesto built around principles and clarity." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            near: "#0f0f0f",
+            off: "#fbfbf9",
+            volt: "#ff3b1f",
+          },
+          fontFamily: {
+            sans: ['"Archivo"', "system-ui", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-off text-near font-sans antialiased">
+
+  <!-- Proposal chrome -->
+  <div class="bg-near text-off/70 text-xs sm:text-sm">
+    <div class="mx-auto max-w-7xl px-6 py-2 flex items-center justify-between">
+      <span class="tracking-wide">PROPOSAL 03 · “Assembly” — Swiss-minimalist manifesto</span>
+      <a href="../index.html" class="text-volt hover:underline underline-offset-4">← All design options</a>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <header class="border-b border-near">
+    <nav class="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between">
+      <a href="#" class="font-bold text-lg tracking-tight uppercase">Agora<span class="text-volt">.</span></a>
+      <div class="hidden md:flex items-center gap-10 text-xs font-semibold uppercase tracking-[0.15em]">
+        <a href="#believe" class="hover:text-volt">Beliefs</a>
+        <a href="#work" class="hover:text-volt">Work</a>
+        <a href="#numbers" class="hover:text-volt">Numbers</a>
+        <a href="#news" class="hover:text-volt">News</a>
+        <a href="#join" class="hover:text-volt">Join</a>
+      </div>
+      <a href="#join" class="text-xs font-semibold uppercase tracking-[0.15em] border border-near px-4 py-2 hover:bg-near hover:text-off transition">Get involved</a>
+    </nav>
+  </header>
+
+  <!-- Hero manifesto -->
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-16 sm:py-24 grid grid-cols-12 gap-6">
+      <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+        <p>A civic<br />assembly<br />for everyone</p>
+        <p class="mt-6">Est. 2011<br />Nonpartisan<br />Member-run</p>
+      </div>
+      <div class="col-span-12 lg:col-span-10">
+        <h1 class="text-[13vw] lg:text-[8.5rem] font-extrabold leading-[0.86] tracking-tight uppercase">
+          Democracy<br />is a<br />practice<span class="text-volt">.</span>
+        </h1>
+        <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">
+          Not a monument to admire, but a habit to keep. Agora exists to make that practice
+          accessible, transparent, and shared — a public square anyone can step into.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-4">
+          <a href="#believe" class="bg-near text-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-volt transition">Read the manifesto</a>
+          <a href="#join" class="border border-near text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-near hover:text-off transition">Join the assembly</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Beliefs / principles -->
+  <section id="believe" class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">What we hold to be true</h2>
+        <span class="text-sm text-near/50">04 principles</span>
+      </div>
+    </div>
+    <div class="mx-auto max-w-7xl px-6 grid md:grid-cols-2">
+      <div class="border-t border-near md:border-r py-10 md:pr-10 group hover:bg-near hover:text-off transition">
+        <div class="flex items-start gap-6 px-0">
+          <span class="text-volt text-4xl font-extrabold group-hover:text-off">01</span>
+          <div>
+            <h3 class="text-2xl font-bold">Every vote is counted, and every voter can see how.</h3>
+            <p class="mt-3 text-near/60 group-hover:text-off/70">Elections must be accessible to cast and open to audit. Secrecy protects the ballot, never the process.</p>
+          </div>
+        </div>
+      </div>
+      <div class="border-t border-near py-10 md:pl-10 group hover:bg-near hover:text-off transition">
+        <div class="flex items-start gap-6">
+          <span class="text-volt text-4xl font-extrabold group-hover:text-off">02</span>
+          <div>
+            <h3 class="text-2xl font-bold">Power answers to people, not the other way around.</h3>
+            <p class="mt-3 text-near/60 group-hover:text-off/70">Accountability is not a favor granted by those in office. It's the price of holding it.</p>
+          </div>
+        </div>
+      </div>
+      <div class="border-t border-near md:border-r py-10 md:pr-10 group hover:bg-near hover:text-off transition">
+        <div class="flex items-start gap-6">
+          <span class="text-volt text-4xl font-extrabold group-hover:text-off">03</span>
+          <div>
+            <h3 class="text-2xl font-bold">Money may speak, but it must never whisper.</h3>
+            <p class="mt-3 text-near/60 group-hover:text-off/70">Influence hidden from the public is influence stolen from it. Disclosure is non-negotiable.</p>
+          </div>
+        </div>
+      </div>
+      <div class="border-t border-b border-near py-10 md:pl-10 group hover:bg-near hover:text-off transition">
+        <div class="flex items-start gap-6">
+          <span class="text-volt text-4xl font-extrabold group-hover:text-off">04</span>
+          <div>
+            <h3 class="text-2xl font-bold">A democracy is only as wide as its narrowest door.</h3>
+            <p class="mt-3 text-near/60 group-hover:text-off/70">If participation is hard for anyone, it is unfinished for everyone. We build for the margins first.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Work -->
+  <section id="work" class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">How the practice takes shape</h2>
+        <span class="text-sm text-near/50">Selected work</span>
+      </div>
+      <div class="divide-y divide-near">
+        <a href="#" class="group grid grid-cols-12 gap-4 items-center py-7 hover:px-4 transition-all">
+          <span class="col-span-2 text-sm text-near/50">2026 — Ongoing</span>
+          <h3 class="col-span-8 text-2xl sm:text-3xl font-bold group-hover:text-volt">Protect the Vote — automatic, accessible registration in every state</h3>
+          <span class="col-span-2 text-right text-2xl group-hover:text-volt">→</span>
+        </a>
+        <a href="#" class="group grid grid-cols-12 gap-4 items-center py-7 hover:px-4 transition-all">
+          <span class="col-span-2 text-sm text-near/50">2025 — Ongoing</span>
+          <h3 class="col-span-8 text-2xl sm:text-3xl font-bold group-hover:text-volt">Daylight — full disclosure of political spending</h3>
+          <span class="col-span-2 text-right text-2xl group-hover:text-volt">→</span>
+        </a>
+        <a href="#" class="group grid grid-cols-12 gap-4 items-center py-7 hover:px-4 transition-all">
+          <span class="col-span-2 text-sm text-near/50">2024 — Won</span>
+          <h3 class="col-span-8 text-2xl sm:text-3xl font-bold group-hover:text-volt">Fair Maps — independent redistricting in three states</h3>
+          <span class="col-span-2 text-right text-2xl group-hover:text-volt">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Numbers -->
+  <section id="numbers" class="bg-near text-off border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-16 grid grid-cols-2 lg:grid-cols-4 gap-y-10">
+      <div class="border-l border-off/20 pl-5"><div class="text-5xl sm:text-6xl font-extrabold tracking-tight">241K</div><p class="mt-2 text-xs uppercase tracking-[0.15em] text-off/60">Members</p></div>
+      <div class="border-l border-off/20 pl-5"><div class="text-5xl sm:text-6xl font-extrabold tracking-tight">312</div><p class="mt-2 text-xs uppercase tracking-[0.15em] text-off/60">Chapters</p></div>
+      <div class="border-l border-off/20 pl-5"><div class="text-5xl sm:text-6xl font-extrabold tracking-tight">41</div><p class="mt-2 text-xs uppercase tracking-[0.15em] text-off/60">Reforms won</p></div>
+      <div class="border-l border-off/20 pl-5"><div class="text-5xl sm:text-6xl font-extrabold tracking-tight text-volt">100%</div><p class="mt-2 text-xs uppercase tracking-[0.15em] text-off/60">Member-funded</p></div>
+    </div>
+  </section>
+
+  <!-- Dispatches / News -->
+  <section id="news" class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Dispatches</h2>
+        <span class="text-sm text-near/50">Latest news</span>
+      </div>
+      <div class="divide-y divide-near">
+        {% for post in site.posts limit: 6 %}
+        <a href="{{ post.url | relative_url }}" class="group grid grid-cols-12 gap-4 items-center py-6 hover:px-4 transition-all">
+          <span class="col-span-3 sm:col-span-2 text-sm text-near/50">{{ post.date | date: "%d %b %Y" }}</span>
+          <span class="hidden sm:block sm:col-span-2 text-xs uppercase tracking-[0.15em] text-volt">{{ post.category }}</span>
+          <h3 class="col-span-8 sm:col-span-7 text-xl sm:text-2xl font-bold group-hover:text-volt">{{ post.title }}</h3>
+          <span class="col-span-1 text-right text-xl group-hover:text-volt">→</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Join -->
+  <section id="join">
+    <div class="mx-auto max-w-7xl px-6 py-20 grid lg:grid-cols-12 gap-8 items-end">
+      <div class="lg:col-span-8">
+        <h2 class="text-5xl sm:text-7xl font-extrabold uppercase tracking-tight leading-[0.9]">Take your<br />seat<span class="text-volt">.</span></h2>
+      </div>
+      <div class="lg:col-span-4">
+        <p class="text-near/70">The assembly has room for everyone. Add your name and we'll show you where you fit.</p>
+        <form class="mt-5 border-t border-near pt-5 flex">
+          <input type="email" placeholder="Email address" class="flex-1 min-w-0 bg-transparent text-lg py-2 focus:outline-none placeholder-near/40 border-b border-near" />
+          <button class="ml-3 bg-near text-off text-sm font-semibold uppercase tracking-[0.15em] px-6 hover:bg-volt transition">Join →</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-near">
+    <div class="mx-auto max-w-7xl px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs uppercase tracking-[0.15em]">
+      <span class="font-bold text-lg normal-case tracking-tight">Agora<span class="text-volt">.</span></span>
+      <div class="flex flex-wrap gap-x-8 gap-y-2 text-near/60">
+        <a href="#" class="hover:text-volt">Beliefs</a>
+        <a href="#" class="hover:text-volt">Work</a>
+        <a href="#" class="hover:text-volt">Transparency</a>
+        <a href="#" class="hover:text-volt">Newsletter</a>
+        <a href="#" class="hover:text-volt">Contact</a>
+      </div>
+      <span class="text-near/40 normal-case tracking-normal">Design proposal · © Agora</span>
+    </div>
+  </footer>
+</body>
+</html>
