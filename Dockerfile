@@ -48,13 +48,14 @@ FROM nginxinc/nginx-unprivileged:1.27-alpine
 ENV PORT=3000 \
     NGINX_ENVSUBST_FILTER=PORT
 
+COPY deploy/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /site /usr/share/nginx/html
 
 # Documentation only — Atlasflow routes via $PORT.
 EXPOSE 3000
 
-# Inherited from the base image, restated so the contract is explicit:
-# `nginx -g "daemon off;"` stays in the foreground as PID 1, handles SIGTERM,
-# and exits 0.
-CMD ["nginx", "-g", "daemon off;"]
+# Stays in the foreground as PID 1, handles SIGTERM, exits 0.
+# `-e stderr` covers the startup window before nginx.conf is parsed, when nginx
+# would otherwise try to open its compiled-in default error log.
+CMD ["nginx", "-e", "stderr", "-g", "daemon off;"]

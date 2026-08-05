@@ -16,7 +16,6 @@ server {
 
     # Health check target. Cheap, no redirects, no auth, no disk access.
     location = /health {
-        access_log off;
         default_type text/plain;
         return 200 "ok\n";
     }
@@ -25,16 +24,15 @@ server {
     # trailing-slash lookup must fall through to the directory index.
     location / {
         try_files $uri $uri/index.html $uri.html $uri/ =404;
+
+        # Pages must revalidate so a redeploy is visible immediately. The asset
+        # regex location below wins for fingerprintable static files.
+        add_header Cache-Control "no-cache";
     }
 
+    # `expires` emits both Expires and Cache-Control; do not add a second one.
     location ~* \.(?:css|js|woff2?|ttf|eot|svg|png|jpe?g|gif|webp|ico)$ {
         expires 7d;
-        add_header Cache-Control "public";
-        access_log off;
-    }
-
-    location = /index.html {
-        add_header Cache-Control "no-cache";
     }
 
     gzip            on;
