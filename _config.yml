@@ -16,6 +16,9 @@ exclude:
   - Readme.txt
   - forms/
   - assets/scss/
+  - deploy/
+  - Gemfile
+  - Gemfile.lock
 
 # Includes
 include:

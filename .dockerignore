@@ -1,0 +1,34 @@
+# Keep the build context small and reproducible, and keep repo scaffolding
+# out of the published site (Jekyll copies anything it is handed).
+
+.git
+.gitignore
+.github
+.claude
+.vscode
+.DS_Store
+Thumbs.db
+
+# Jekyll build output and caches — regenerated inside the image.
+_site
+.jekyll-cache
+.sass-cache
+.jekyll-metadata
+
+# Local bundle install (host arch, wrong for the image).
+vendor/bundle
+.bundle
+
+# Container tooling and project docs.
+# (deploy/ stays in the context — the runtime stage copies the nginx template
+# from it; _config.yml excludes it from the published site.)
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+Readme.txt
+HOW-TO-ADD-POSTS.md
+SEO-GUIDE.md
+
+node_modules
+*.log
