@@ -31,8 +31,9 @@ services:
       SITE_URL: http://localhost:3000
       FLASK_APP: wsgi.py
       FLASK_DEBUG: "1"
-      SEED_ADMIN_EMAIL: admin@example.org
-      SEED_ADMIN_PASSWORD: change-this-password
+      # Local development only. Same defaults as start.sh and README.md.
+      SEED_ADMIN_EMAIL: admin@agora.test
+      SEED_ADMIN_PASSWORD: assembly-dev-password
     ports:
       - "3000:3000"
     volumes:

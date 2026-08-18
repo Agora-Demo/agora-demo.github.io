@@ -52,6 +52,19 @@ it is already done, so it is also the everyday "run it" command.
 ./start.sh --stop     # stop the Postgres container
 ```
 
+**Signing in.** The backend is at <http://localhost:3000/admin/login>. On first run an admin
+account is created from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, which default to:
+
+```
+Email     admin@agora.test
+Password  assembly-dev-password
+```
+
+> These are local development credentials, committed on purpose so a fresh clone can sign in.
+> They are only ever reachable from your own machine. In production set both variables to real
+> values, sign in once, create your own account, then remove the variables and redeploy — see
+> [Deployment](#deployment-atlasflow).
+
 Override anything through `.env` (start from `.env.example`) — point `DATABASE_URL` at your own
 Postgres and the script leaves the container alone.
 
@@ -73,7 +86,9 @@ export SECRET_KEY=dev SITE_URL=http://localhost:3000
 .venv/bin/flask run --port 3000
 ```
 
-Sign in at `/admin/login`.
+`flask seed-admin` is idempotent, so it is safe to re-run; with no arguments it falls back to
+`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. To add teammates later, use
+`flask create-user <email> "<name>" --role editor`, or the People page in the backend.
 
 **Assets.** `app/static/css/app.css` and `app/static/vendor/chart.umd.js` are committed so the
 app runs straight after a clone. Rebuild them after touching templates or tokens:
