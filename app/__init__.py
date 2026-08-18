@@ -86,7 +86,7 @@ def _configure_logging(app: Flask) -> None:
 
 
 def _register_template_helpers(app: Flask) -> None:
-    from .models import STATUS_LABELS
+    from .models import ROLE_LABELS, STATUS_LABELS
 
     @app.template_filter("datefmt")
     def datefmt(value: datetime | None, fmt: str = "%d %b %Y") -> str:
@@ -117,6 +117,7 @@ def _register_template_helpers(app: Flask) -> None:
             "current_year": datetime.now().year,
             "nav_items": site_navigation(),
             "status_labels": STATUS_LABELS,
+            "role_labels": ROLE_LABELS,
         }
 
 

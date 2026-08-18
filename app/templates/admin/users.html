@@ -4,13 +4,61 @@
 {% block content %}
 <div class="mx-auto max-w-[1600px] px-6 py-8">
 
-  <div class="border-b border-near pb-4">
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
     <h1 class="text-3xl font-extrabold tracking-tight uppercase">People<span class="text-volt">.</span></h1>
+    <span class="text-sm text-near/50">
+      {% if users | length == total_users %}{{ total_users }} accounts{% else %}{{ users | length }} of {{ total_users }} accounts{% endif %}
+    </span>
   </div>
 
   <div class="grid lg:grid-cols-12 gap-10 mt-6">
     <section class="lg:col-span-8">
       <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Accounts</h2>
+
+      <form method="get" class="py-4 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-near">
+        <div>
+          <label for="q" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Search</label>
+          <input id="q" name="q" value="{{ filters.q }}" placeholder="Name or email"
+                 class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt" />
+        </div>
+        <div>
+          <label for="filter-role" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Role</label>
+          <select id="filter-role" name="role" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+            <option value="">Any</option>
+            {% for value, label in role_labels.items() %}
+            <option value="{{ value }}" {{ 'selected' if filters.role == value }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="filter-status" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Status</label>
+          <select id="filter-status" name="status" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+            <option value="">Any</option>
+            <option value="active" {{ 'selected' if filters.status == 'active' }}>Active</option>
+            <option value="inactive" {{ 'selected' if filters.status == 'inactive' }}>Deactivated</option>
+          </select>
+        </div>
+        <div>
+          <label for="filter-listing" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Members page</label>
+          <select id="filter-listing" name="listing" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+            <option value="">Any</option>
+            <option value="listed" {{ 'selected' if filters.listing == 'listed' }}>Listed</option>
+            <option value="unlisted" {{ 'selected' if filters.listing == 'unlisted' }}>Not listed</option>
+          </select>
+        </div>
+        <button type="submit" class="border border-near px-5 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Filter</button>
+        {% if filters.q or filters.role or filters.status or filters.listing %}
+        <a href="{{ url_for('admin.users') }}" class="text-xs uppercase tracking-[0.15em] text-near/50 hover:text-volt">Clear</a>
+        {% endif %}
+      </form>
+
+      {% if not users %}
+      <p class="py-12 text-near/50">
+        No accounts match those filters.
+        <a href="{{ url_for('admin.users') }}" class="text-volt hover:underline underline-offset-4">Show everyone</a>.
+      </p>
+      {% endif %}
+
       <div class="divide-y divide-near">
         {% for user in users %}
         <div class="grid grid-cols-12 gap-4 items-center py-4">
@@ -27,7 +75,9 @@
           </div>
 
           <div class="col-span-6 sm:col-span-3">
-            <form method="post" action="{{ url_for('admin.user_role', user_id=user.id) }}" class="flex items-center gap-2">
+            {# The active filters ride along in the action, so the row actions
+               return to the same filtered view instead of resetting it. #}
+            <form method="post" action="{{ url_for('admin.user_role', user_id=user.id) }}{{ query_suffix }}" class="flex items-center gap-2">
               {{ confirm_form.hidden_tag() }}
               <label for="role-{{ user.id }}" class="sr-only">Role for {{ user.name }}</label>
               <select id="role-{{ user.id }}" name="role" class="bg-transparent border-b border-near py-1.5 text-sm focus:outline-none focus:border-volt">
@@ -41,14 +91,14 @@
 
           <div class="col-span-6 sm:col-span-4 flex flex-wrap justify-start sm:justify-end gap-x-4 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
             {% if user.profile and user.profile.listed %}
-            <form method="post" action="{{ url_for('admin.user_unlist', user_id=user.id) }}"
+            <form method="post" action="{{ url_for('admin.user_unlist', user_id=user.id) }}{{ query_suffix }}"
                   onsubmit="return confirm('Hide {{ user.name | e }} from the members page? Only they can list themselves again.');">
               {{ confirm_form.hidden_tag() }}
               <button type="submit" class="uppercase text-near/50 hover:text-volt">Unlist</button>
             </form>
             {% endif %}
             {% if user.id != current_user.id %}
-            <form method="post" action="{{ url_for('admin.user_active', user_id=user.id) }}"
+            <form method="post" action="{{ url_for('admin.user_active', user_id=user.id) }}{{ query_suffix }}"
                   onsubmit="return confirm('{{ 'Reactivate' if not user.active else 'Deactivate' }} {{ user.name | e }}?');">
               {{ confirm_form.hidden_tag() }}
               <button type="submit" class="uppercase text-near/50 hover:{{ 'text-volt' if not user.active else 'text-red-700' }}">

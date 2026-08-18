@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 from difflib import unified_diff
 from functools import wraps
+from urllib.parse import urlencode
 
 from flask import (
     abort,
@@ -31,6 +32,7 @@ from ...models import (
     Media,
     MemberProfile,
     ROLE_ADMIN,
+    ROLES,
     STATUS_DRAFT,
     STATUS_IN_REVIEW,
     STATUS_PUBLISHED,
@@ -522,6 +524,18 @@ def profile():
 
 # -------------------------------------------------------------------- users
 
+USER_FILTER_KEYS = ("q", "role", "status", "listing")
+
+
+def _user_list_url() -> str:
+    """Back to the people list with the filters the action was taken from.
+
+    The row forms put the current query string in their action, so these arrive
+    in `request.args` on the POST. Only the known filter keys are carried over.
+    """
+    kept = {key: value for key, value in request.args.items() if key in USER_FILTER_KEYS and value}
+    return url_for("admin.users", **kept)
+
 
 @admin_bp.route("/users", methods=["GET", "POST"])
 @admin_required
@@ -543,10 +557,44 @@ def users():
                 flash(f"Created {email}. Temporary password: {password}", "success")
         return redirect(url_for("admin.users"))
 
+    # Filters come from the query string; the create form above posts its own
+    # `role` in the body, so the two never collide.
+    role = (request.args.get("role") or "").strip()
+    status = (request.args.get("status") or "").strip()
+    listing = (request.args.get("listing") or "").strip()
+    query = (request.args.get("q") or "").strip()
+
+    stmt = select(User)
+    if role in ROLES:
+        stmt = stmt.where(User.role == role)
+    if status == "active":
+        stmt = stmt.where(User.active.is_(True))
+    elif status == "inactive":
+        stmt = stmt.where(User.active.is_(False))
+    if listing == "listed":
+        stmt = stmt.join(MemberProfile, MemberProfile.user_id == User.id).where(
+            MemberProfile.listed.is_(True)
+        )
+    elif listing == "unlisted":
+        # Accounts with no profile row at all count as not listed.
+        stmt = stmt.outerjoin(MemberProfile, MemberProfile.user_id == User.id).where(
+            or_(MemberProfile.listed.is_(False), MemberProfile.user_id.is_(None))
+        )
+    if query:
+        like = f"%{query}%"
+        stmt = stmt.where(or_(User.name.ilike(like), User.email.ilike(like)))
+
+    filters = {"role": role, "status": status, "listing": listing, "q": query}
+    active_filters = {key: value for key, value in filters.items() if value}
+
     return render_template(
         "admin/users.html",
         form=form,
-        users=db.session.scalars(select(User).order_by(User.name)).all(),
+        users=db.session.scalars(stmt.order_by(User.name)).all(),
+        total_users=db.session.scalar(select(func.count()).select_from(User)) or 0,
+        filters=filters,
+        # Appended to the row actions so they come back to this same view.
+        query_suffix=("?" + urlencode(active_filters)) if active_filters else "",
         confirm_form=ConfirmForm(),
     )
 
@@ -564,11 +612,11 @@ def user_role(user_id: int):
         abort(400)
     if user.id == current_user.id and role != ROLE_ADMIN:
         flash("You cannot remove your own admin role — ask another admin.", "error")
-        return redirect(url_for("admin.users"))
+        return redirect(_user_list_url())
     user.role = role
     db.session.commit()
     flash(f"{user.name} is now {user.role_label.lower()}.", "success")
-    return redirect(url_for("admin.users"))
+    return redirect(_user_list_url())
 
 
 @admin_bp.route("/users/<int:user_id>/active", methods=["POST"])
@@ -581,7 +629,7 @@ def user_active(user_id: int):
         abort(400)
     if user.id == current_user.id:
         flash("You cannot deactivate your own account.", "error")
-        return redirect(url_for("admin.users"))
+        return redirect(_user_list_url())
     user.active = not user.active
     db.session.commit()
     # Deactivating also removes them from the members page: the directory
@@ -592,7 +640,7 @@ def user_active(user_id: int):
         else f"{user.name} reactivated.",
         "notice",
     )
-    return redirect(url_for("admin.users"))
+    return redirect(_user_list_url())
 
 
 @admin_bp.route("/users/<int:user_id>/unlist", methods=["POST"])
@@ -607,4 +655,4 @@ def user_unlist(user_id: int):
     user.profile.listed = False
     db.session.commit()
     flash(f"{user.name} removed from the members page. Only they can list themselves again.", "notice")
-    return redirect(url_for("admin.users"))
+    return redirect(_user_list_url())

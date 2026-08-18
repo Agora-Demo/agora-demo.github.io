@@ -303,3 +303,95 @@ def test_preview_endpoint_uses_the_publish_pipeline(client, editor, login):
         json={"markdown": "```chart\ntype: bar\nx: [A]\nseries:\n  - name: S\n    data: [1]\n```"},
     )
     assert 'class="chart"' in response.get_json()["html"]
+
+
+# ------------------------------------------------------- people list filters
+
+
+def seed_people(client, admin, login):
+    """An admin plus one of each role, one deactivated, one listed."""
+    editor = make_user("wren@agora.test", "Wren Editor", "editor")
+    author = make_user("ari@agora.test", "Ari Author", "author")
+    retired = make_user("ret@agora.test", "Retired Person", "author", active=False)
+
+    from app.models import MemberProfile
+
+    _db.session.add(MemberProfile(user_id=editor.id, display_name="Wren", listed=True))
+    _db.session.add(MemberProfile(user_id=author.id, display_name="Ari", listed=False))
+    _db.session.commit()
+    login(admin)
+    return editor, author, retired
+
+
+def test_people_list_filters_by_role(client, admin, login):
+    seed_people(client, admin, login)
+
+    # Match on emails: the signed-in admin's *name* also appears in the header.
+    body = client.get("/admin/users?role=editor").data
+    assert b"wren@agora.test" in body
+    assert b"ari@agora.test" not in body
+    assert b"admin@agora.test" not in body
+
+
+def test_people_list_filters_by_active_status(client, admin, login):
+    seed_people(client, admin, login)
+
+    active = client.get("/admin/users?status=active").data
+    assert b"Wren Editor" in active
+    assert b"Retired Person" not in active
+
+    inactive = client.get("/admin/users?status=inactive").data
+    assert b"Retired Person" in inactive
+    assert b"Wren Editor" not in inactive
+
+
+def test_people_list_filters_by_members_page_listing(client, admin, login):
+    seed_people(client, admin, login)
+
+    listed = client.get("/admin/users?listing=listed").data
+    assert b"Wren Editor" in listed
+    assert b"Ari Author" not in listed
+
+    # Accounts with no profile row at all count as not listed.
+    unlisted = client.get("/admin/users?listing=unlisted").data
+    assert b"Ari Author" in unlisted
+    assert b"Retired Person" in unlisted
+    assert b"Wren Editor" not in unlisted
+
+
+def test_people_filters_combine_and_search_matches_name_or_email(client, admin, login):
+    seed_people(client, admin, login)
+
+    both = client.get("/admin/users?role=author&status=inactive").data
+    assert b"Retired Person" in both
+    assert b"Ari Author" not in both
+
+    assert b"Wren Editor" in client.get("/admin/users?q=wren").data
+    assert b"Wren Editor" in client.get("/admin/users?q=wren@agora").data
+    assert b"Wren Editor" not in client.get("/admin/users?q=nobody").data
+
+
+def test_no_matches_offers_a_way_back(client, admin, login):
+    seed_people(client, admin, login)
+    response = client.get("/admin/users?q=nobody-by-that-name")
+    assert b"No accounts match those filters" in response.data
+
+
+def test_row_actions_return_to_the_filtered_view(client, admin, login):
+    editor, _, _ = seed_people(client, admin, login)
+
+    response = client.post(
+        f"/admin/users/{editor.id}/role?role=editor&status=active",
+        data={"role": "author"},
+    )
+    # The POST body sets the role; the query string only decides where we land.
+    assert _db.session.get(User, editor.id).role == "author"
+    location = response.headers["Location"]
+    assert "role=editor" in location and "status=active" in location
+
+
+def test_unknown_filter_values_are_ignored_rather_than_erroring(client, admin, login):
+    seed_people(client, admin, login)
+    response = client.get("/admin/users?role=wizard&status=maybe&listing=perhaps")
+    assert response.status_code == 200
+    assert b"Ada Admin" in response.data  # falls back to showing everyone
