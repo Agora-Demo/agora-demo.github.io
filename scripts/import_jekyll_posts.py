@@ -51,13 +51,22 @@ def _author_for(name: str) -> User | None:
 
 
 def _media_for(relative_path: str, alt_text: str) -> Media | None:
-    """Pull a front-matter image (assets/img/...) into the media library."""
+    """Pull a front-matter image (assets/img/...) into the media library.
+
+    Front matter points at the old Jekyll tree. That directory is gone after the
+    rewrite, so fall back to the same filename under the app's static images.
+    """
     if not relative_path:
         return None
-    path = Path(relative_path.lstrip("/"))
-    if not path.exists():
-        path = Path("app/static") / path.name
-    if not path.exists():
+
+    name = Path(relative_path).name
+    candidates = [
+        Path(relative_path.lstrip("/")),
+        Path("app/static/img") / name,
+        Path("assets/img") / name,
+    ]
+    path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if path is None:
         return None
     try:
         media, _ = process_upload(path.read_bytes(), path.name, alt_text=alt_text)

@@ -36,14 +36,32 @@ tests/               58 tests
 
 ## Local development
 
-Everything in Docker:
+One command, from a fresh clone:
 
 ```bash
-cp .env.example .env          # then edit SECRET_KEY
+./start.sh
+```
+
+It creates the virtualenv, installs dependencies, starts Postgres, applies migrations, ensures
+an admin account exists, and runs the server on http://localhost:3000. Every step is skipped if
+it is already done, so it is also the everyday "run it" command.
+
+```bash
+./start.sh --prod     # gunicorn, the way the container runs it
+./start.sh --fresh    # wipe the database and start over
+./start.sh --stop     # stop the Postgres container
+```
+
+Override anything through `.env` (start from `.env.example`) — point `DATABASE_URL` at your own
+Postgres and the script leaves the container alone.
+
+Everything in Docker instead:
+
+```bash
 docker compose up             # web on :3000, Postgres on :5432, Tailwind watching
 ```
 
-Or run Flask on the host against the containerised database:
+Or drive Flask by hand against the containerised database:
 
 ```bash
 docker compose up -d db
