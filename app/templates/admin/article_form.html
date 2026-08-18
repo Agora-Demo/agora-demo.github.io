@@ -43,13 +43,61 @@
   {% if conflict %}
   <div class="border-b border-near bg-near text-off">
     <div class="mx-auto max-w-[1600px] px-6 py-4">
-      <p class="text-xs font-semibold uppercase tracking-[0.15em] text-volt-light">Save blocked — someone else edited this</p>
+      {% if conflict.unmergeable %}
+      <p class="text-xs font-semibold uppercase tracking-[0.15em] text-volt-light">Could not merge — save again to keep yours</p>
       <p class="mt-2 max-w-3xl">
         {{ conflict.editor }} saved version {{ conflict.their_version }} at {{ conflict.when | datefmt('%H:%M on %d %b') }},
-        after you opened this editor. Your text below is untouched and nothing of theirs was overwritten.
+        and the version you started from is no longer on record, so there was nothing to merge against.
+        Your text below is untouched and nothing of theirs was overwritten.
         <a href="{{ url_for('admin.article_revisions', article_id=article.id) }}" target="_blank" rel="noopener" class="text-volt-light underline underline-offset-4">Compare the versions</a>,
-        then reload the page to start from theirs — or press Save again to keep yours, which files your text as the next version.
+        then reload to start from theirs, or press Save to keep yours.
       </p>
+
+      {% else %}
+      {% set merged = conflict.merged %}
+      <p class="text-xs font-semibold uppercase tracking-[0.15em] text-volt-light">
+        Merged with {{ conflict.editor }}'s v{{ conflict.their_version }} — {{ merged.body_conflicts + merged.contested | length }} thing{{ '' if (merged.body_conflicts + merged.contested | length) == 1 else 's' }} left for you
+      </p>
+      <p class="mt-2 max-w-3xl">
+        {{ conflict.editor }} saved at {{ conflict.when | datefmt('%H:%M on %d %b') }} while you were writing.
+        Their changes have been folded into the text below, and nothing has been saved yet — this is your draft to finish.
+      </p>
+
+      <ul class="mt-3 space-y-1.5 text-sm">
+        {% if merged.took_theirs %}
+        <li class="flex gap-3">
+          <span class="text-off/40 uppercase tracking-[0.15em] text-[11px] shrink-0 pt-0.5 w-24">Merged in</span>
+          <span>Their {{ merged.took_theirs | join(', ') }} — you hadn't changed {{ 'those' if merged.took_theirs | length > 1 else 'that' }}, so theirs was taken.</span>
+        </li>
+        {% endif %}
+
+        {% if merged.body_conflicts %}
+        <li class="flex gap-3">
+          <span class="text-volt-light uppercase tracking-[0.15em] text-[11px] shrink-0 pt-0.5 w-24">Your call</span>
+          <span>
+            {{ merged.body_conflicts }} place{{ '' if merged.body_conflicts == 1 else 's' }} where you both rewrote the same lines.
+            Both versions are in the text, wrapped in <code class="bg-off/10 px-1">&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> markers —
+            keep the wording you want, delete the markers, and save.
+          </span>
+        </li>
+        {% endif %}
+
+        {% for name in merged.contested %}
+        <li class="flex gap-3">
+          <span class="text-volt-light uppercase tracking-[0.15em] text-[11px] shrink-0 pt-0.5 w-24">Your call</span>
+          <span>
+            You both changed the {{ name }}. Yours is kept above; theirs was
+            “{{ merged.theirs[name] }}”.
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <p class="mt-3 text-sm text-off/50">
+        Saving files this as v{{ conflict.their_version + 1 }}. Both earlier versions stay in the
+        <a href="{{ url_for('admin.article_revisions', article_id=article.id) }}" target="_blank" rel="noopener" class="text-volt-light underline underline-offset-4">history</a>.
+      </p>
+      {% endif %}
     </div>
   </div>
   {% endif %}
@@ -71,7 +119,15 @@
         <span>Preview</span>
         <span id="preview-status" class="text-near/40 normal-case tracking-normal" role="status" aria-live="polite"></span>
       </div>
-      <div id="preview" class="flex-1 px-6 py-5 prose-agora overflow-y-auto max-h-[80vh]">{{ (article.body_html if article else '') | safe }}</div>
+      {#- Only seed the preview from the saved HTML when the editor is showing the
+          saved text. After a merge the textarea holds something else, so leave the
+          pane empty and let the script render what is actually in the editor —
+          otherwise the two panes would quietly disagree. -#}
+      <div id="preview" class="flex-1 px-6 py-5 prose-agora overflow-y-auto max-h-[80vh]">
+        {%- if article and (form.body_markdown.data or '') == article.body_markdown -%}
+        {{ article.body_html | safe }}
+        {%- endif -%}
+      </div>
     </div>
   </div>
 

@@ -25,6 +25,7 @@ from ...cli import ensure_category
 from ...extensions import db
 from ...markdown import render_bio, render_markdown
 from ...media import UploadError, delete_media, humanize_bytes, process_upload, references_to, search_media
+from ...merge import has_conflict_markers, merge_edit, normalize_newlines
 from ...models import (
     Article,
     ArticleRevision,
@@ -171,13 +172,13 @@ def _record_revision(article: Article, note: str) -> None:
     )
 
 
-def _apply_form(article: Article, form: ArticleForm, is_new: bool) -> None:
+def _apply_form(article: Article, form: ArticleForm, is_new: bool, merged_from: int | None = None) -> None:
     # A new article is already in the session but not yet valid (no slug), so
     # every lookup below runs with autoflush off — otherwise the first query
     # would try to write the half-built row.
     with db.session.no_autoflush:
         article.title = form.title.data.strip()
-        article.body_markdown = form.body_markdown.data or ""
+        article.body_markdown = normalize_newlines(form.body_markdown.data)
         article.body_html = render_markdown(article.body_markdown)
         article.excerpt = (form.excerpt.data or "").strip() or excerpt_from_markdown(article.body_markdown)
         article.featured = bool(form.featured.data)
@@ -200,7 +201,12 @@ def _apply_form(article: Article, form: ArticleForm, is_new: bool) -> None:
 
     article.updated_by_id = current_user.id
     article.current_version += 1
-    _record_revision(article, (form.note.data or "").strip())
+
+    note = (form.note.data or "").strip()
+    if merged_from:
+        merge_note = f"Merged with v{merged_from}"
+        note = f"{note} · {merge_note}" if note else merge_note
+    _record_revision(article, note[:200])
 
 
 @admin_bp.route("/articles/new", methods=["GET", "POST"])
@@ -227,6 +233,119 @@ def article_new():
     )
 
 
+def _blocks_publishing(form: ArticleForm) -> bool:
+    """Unresolved conflict markers must never reach the public site.
+
+    Saving them as a draft is fine — that is work in progress — but publishing
+    them is not, so only the publish is refused.
+    """
+    if not has_conflict_markers(form.body_markdown.data or ""):
+        return False
+    if form.status.data == STATUS_PUBLISHED:
+        flash(
+            "This draft still has unresolved conflict markers (<<<<<<<). "
+            "Settle them before publishing — save as a draft in the meantime.",
+            "error",
+        )
+        return True
+    flash("Saved with unresolved conflict markers still in the text.", "notice")
+    return False
+
+
+def _merge_concurrent_edit(article: Article, form: ArticleForm, base_version: int) -> dict | None:
+    """Someone saved while this form was open. Merge instead of refusing.
+
+    Returns None when the merge was clean and saved, otherwise a description of
+    what still needs a person. In the second case the form is handed back
+    holding the *merged* text, so the next save keeps both sides' work rather
+    than overwriting theirs.
+    """
+    editor_name = article.updated_by.name if article.updated_by else "Someone else"
+    their_version = article.current_version
+
+    base_revision = db.session.scalar(
+        select(ArticleRevision).where(
+            ArticleRevision.article_id == article.id,
+            ArticleRevision.version == base_version,
+        )
+    )
+
+    # Re-arm against what is current now, so the next save is accepted.
+    form.base_version.data = str(their_version)
+
+    if base_revision is None:
+        # Without the starting point there is nothing to merge against.
+        flash(
+            f"{editor_name} saved this article while you were editing, and the version you "
+            "started from is no longer on record, so it could not be merged. Compare the "
+            "versions in the history, then save again to keep your text.",
+            "error",
+        )
+        return {
+            "editor": editor_name,
+            "their_version": their_version,
+            "when": article.updated_at,
+            "unmergeable": True,
+        }
+
+    merged = merge_edit(
+        base={
+            "title": base_revision.title,
+            "excerpt": base_revision.excerpt,
+            "body": base_revision.body_markdown,
+        },
+        theirs={
+            "title": article.title,
+            "excerpt": article.excerpt,
+            "body": article.body_markdown,
+        },
+        mine={
+            "title": form.title.data or "",
+            # A blank excerpt means "derive it from the body", not "clear it",
+            # so it counts as no opinion rather than an edit to empty.
+            "excerpt": (form.excerpt.data or "").strip() or base_revision.excerpt,
+            "body": form.body_markdown.data or "",
+        },
+        mine_label="Your version",
+        theirs_label=f"{editor_name}'s version (v{their_version})",
+    )
+
+    # Whatever happens next, the form carries the merged result from here on.
+    form.title.data = merged.title
+    form.excerpt.data = merged.excerpt
+    form.body_markdown.data = merged.body
+
+    if merged.clean:
+        if _blocks_publishing(form):
+            return {
+                "editor": editor_name,
+                "their_version": their_version,
+                "when": article.updated_at,
+                "merged": merged,
+            }
+        _apply_form(article, form, is_new=False, merged_from=their_version)
+        db.session.commit()
+        flash(
+            f"Merged {editor_name}'s changes (v{their_version}) into yours and saved as "
+            f"v{article.current_version}. Nothing of either version was lost.",
+            "success",
+        )
+        return None
+
+    flash(
+        f"{editor_name} saved v{their_version} while you were editing. Everything that could be "
+        "merged has been folded into the text below — what is left is marked, and needs you to "
+        "pick the wording.",
+        "error",
+    )
+    return {
+        "editor": editor_name,
+        "their_version": their_version,
+        "when": article.updated_at,
+        "merged": merged,
+    }
+
+
 @admin_bp.route("/articles/<int:article_id>/edit", methods=["GET", "POST"])
 def article_edit(article_id: int):
     article = db.session.get(Article, article_id)
@@ -243,31 +362,24 @@ def article_edit(article_id: int):
         form.base_version.data = str(article.current_version)
         form.note.data = ""
     elif form.validate_on_submit():
-        # Optimistic lock: refuse to overwrite an edit made since this form loaded.
         try:
             base_version = int(form.base_version.data or 0)
         except ValueError:
             base_version = 0
-        if base_version != article.current_version:
-            conflict = {
-                "their_version": article.current_version,
-                "editor": article.updated_by.name if article.updated_by else "someone else",
-                "when": article.updated_at,
-            }
-            # Re-arm the form against the version that is now current, so the
-            # next Save goes through as a deliberate overwrite rather than a
-            # silent one. Nothing has been written yet.
-            form.base_version.data = str(article.current_version)
-            flash(
-                f"{conflict['editor']} saved this article while you were editing. "
-                "Nothing was overwritten — compare the versions, then save again.",
-                "error",
-            )
+
+        if base_version == article.current_version:
+            # Nobody else touched it: the ordinary save.
+            if _blocks_publishing(form):
+                pass  # message already flashed; fall through and re-render
+            else:
+                _apply_form(article, form, is_new=False)
+                db.session.commit()
+                flash(f"Saved “{article.title}”.", "success")
+                return redirect(url_for("admin.article_edit", article_id=article.id))
         else:
-            _apply_form(article, form, is_new=False)
-            db.session.commit()
-            flash(f"Saved “{article.title}”.", "success")
-            return redirect(url_for("admin.article_edit", article_id=article.id))
+            conflict = _merge_concurrent_edit(article, form, base_version)
+            if conflict is None:
+                return redirect(url_for("admin.article_edit", article_id=article.id))
 
     return render_template(
         "admin/article_form.html",

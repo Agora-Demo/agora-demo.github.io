@@ -127,7 +127,8 @@ def test_editors_publish_and_publication_is_stamped_once(client, editor, login):
     assert article.published_at == first_published
 
 
-def test_a_concurrent_edit_is_refused_instead_of_overwriting(client, editor, login, app):
+def test_a_concurrent_rewrite_of_the_same_text_is_never_overwritten(client, editor, login, app):
+    """Both rewrote the one line there is, so the merge cannot decide for them."""
     login(editor)
     create_article(client)
     article = _db.session.scalar(select(Article))
@@ -161,9 +162,14 @@ def test_a_concurrent_edit_is_refused_instead_of_overwriting(client, editor, log
     )
 
     assert response.status_code == 200
-    assert b"saved this article while you were editing" in response.data
+    assert b"while you were editing" in response.data
     _db.session.refresh(article)
     assert article.body_markdown == "Their careful rewrite."  # nothing overwritten
+
+    # Both versions come back in the draft for the writer to settle.
+    returned = response.data.decode()
+    assert "Their careful rewrite." in returned
+    assert "My version, written from the old text." in returned
 
 
 def test_saving_again_after_a_conflict_goes_through(client, editor, login):
@@ -395,3 +401,201 @@ def test_unknown_filter_values_are_ignored_rather_than_erroring(client, admin, l
     response = client.get("/admin/users?role=wizard&status=maybe&listing=perhaps")
     assert response.status_code == 200
     assert b"Ada Admin" in response.data  # falls back to showing everyone
+
+
+# ------------------------------------------------- merging concurrent edits
+
+
+ARTICLE_BODY = "The assembly met on Tuesday.\n\nTurnout was higher than last year.\n\nThe vote passed."
+
+
+def save_article(client, article, body=None, title=None, excerpt="", base_version=None, status=STATUS_DRAFT):
+    return client.post(
+        f"/admin/articles/{article.id}/edit",
+        data={
+            "title": title if title is not None else article.title,
+            "slug": article.slug,
+            "excerpt": excerpt,
+            "body_markdown": body if body is not None else article.body_markdown,
+            "category": "Politics",
+            "status": status,
+            "note": "",
+            "base_version": str(base_version if base_version is not None else article.current_version),
+        },
+        follow_redirects=True,
+    )
+
+
+def article_edited_by_someone_else(article, body=None, title=None, excerpt=None):
+    """Simulate a concurrent save landing in the database."""
+    other = _db.session.scalar(select(User).where(User.email == "wren@agora.test"))
+    if other is None:
+        other = make_user("wren@agora.test", "Wren Editor", "editor")
+    if body is not None:
+        article.body_markdown = body
+    if title is not None:
+        article.title = title
+    if excerpt is not None:
+        article.excerpt = excerpt
+    article.current_version += 1
+    article.updated_by_id = other.id
+    _db.session.add(
+        ArticleRevision(
+            article_id=article.id, version=article.current_version, title=article.title,
+            excerpt=article.excerpt, body_markdown=article.body_markdown, edited_by_id=other.id,
+        )
+    )
+    _db.session.commit()
+    return other
+
+
+def test_edits_to_different_paragraphs_merge_and_save(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+
+    article_edited_by_someone_else(article, body=ARTICLE_BODY.replace("The vote passed.", "The vote passed 9-2."))
+
+    response = save_article(
+        client, article,
+        body=ARTICLE_BODY.replace("The assembly met on Tuesday.", "The assembly met on Tuesday evening."),
+        base_version=stale,
+    )
+
+    assert b"Merged Wren Editor" in response.data
+    _db.session.refresh(article)
+    # Both edits survive, and it actually saved.
+    assert "Tuesday evening" in article.body_markdown
+    assert "9-2" in article.body_markdown
+    assert "<<<<<<<" not in article.body_markdown
+
+
+def test_a_merged_save_records_where_it_came_from(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+    article_edited_by_someone_else(article, body=ARTICLE_BODY + "\n\nAn extra line.")
+
+    save_article(client, article, body="A new opening.\n\n" + ARTICLE_BODY, base_version=stale)
+
+    _db.session.refresh(article)
+    assert "Merged with v" in article.revisions[0].note
+
+
+def test_editing_only_the_excerpt_does_not_collide_with_a_body_edit(client, editor, login):
+    """The old counter-based lock cried conflict here; field comparison does not."""
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+
+    article_edited_by_someone_else(article, excerpt="Their sharper summary.")
+
+    response = save_article(
+        client, article, body=ARTICLE_BODY + "\n\nA new closing paragraph.", base_version=stale
+    )
+
+    assert b"Merged Wren Editor" in response.data
+    _db.session.refresh(article)
+    assert "A new closing paragraph." in article.body_markdown
+    assert article.excerpt == "Their sharper summary."  # theirs kept, we never touched it
+
+
+def test_overlapping_rewrites_are_handed_back_with_both_versions(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+    before = article.current_version
+
+    article_edited_by_someone_else(article, body=ARTICLE_BODY.replace("Turnout was higher than last year.", "Turnout rose."))
+
+    response = client.post(
+        f"/admin/articles/{article.id}/edit",
+        data={
+            "title": article.title, "slug": article.slug, "excerpt": "",
+            "body_markdown": ARTICLE_BODY.replace("Turnout was higher than last year.", "Turnout climbed."),
+            "category": "Politics", "status": STATUS_DRAFT, "note": "",
+            "base_version": str(stale),
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.data.decode()
+    # Nothing saved, and the editor is handed a draft containing both.
+    assert "Turnout rose." in body and "Turnout climbed." in body
+    assert "&lt;&lt;&lt;&lt;&lt;&lt;&lt;" in body or "<<<<<<<" in body
+    _db.session.refresh(article)
+    assert article.body_markdown == ARTICLE_BODY.replace("Turnout was higher than last year.", "Turnout rose.")
+
+
+def test_saving_the_resolved_merge_keeps_both_sides(client, editor, login):
+    """The follow-up save must not quietly drop the other person's work."""
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+
+    theirs = ARTICLE_BODY.replace("The vote passed.", "The vote passed 9-2.")
+    article_edited_by_someone_else(article, body=theirs)
+
+    # First attempt merges cleanly; simulate the writer then saving again.
+    save_article(client, article, body=ARTICLE_BODY.replace("Turnout was higher than last year.", "Turnout doubled."),
+                 base_version=stale)
+
+    _db.session.refresh(article)
+    assert "9-2" in article.body_markdown
+    assert "Turnout doubled." in article.body_markdown
+
+
+def test_both_retitling_keeps_yours_and_shows_theirs(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+    stale = article.current_version
+
+    article_edited_by_someone_else(article, title="Their headline")
+
+    response = client.post(
+        f"/admin/articles/{article.id}/edit",
+        data={
+            "title": "My headline", "slug": article.slug, "excerpt": "",
+            "body_markdown": article.body_markdown, "category": "Politics",
+            "status": STATUS_DRAFT, "note": "", "base_version": str(stale),
+        },
+    )
+
+    body = response.data.decode()
+    assert "You both changed the title" in body
+    assert "Their headline" in body
+    _db.session.refresh(article)
+    assert article.title == "Their headline"  # nothing saved
+
+
+def test_conflict_markers_cannot_be_published(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+
+    marked = "Intro.\n\n<<<<<<< Your version\nmine\n=======\ntheirs\n>>>>>>> Wren's version (v2)"
+    response = save_article(client, article, body=marked, status=STATUS_PUBLISHED)
+
+    assert b"Settle them before publishing" in response.data
+    _db.session.refresh(article)
+    assert article.status != STATUS_PUBLISHED
+    assert "<<<<<<<" not in article.body_markdown  # the save was refused outright
+
+
+def test_conflict_markers_may_be_saved_as_a_draft(client, editor, login):
+    login(editor)
+    create_article(client, body_markdown=ARTICLE_BODY)
+    article = _db.session.scalar(select(Article))
+
+    marked = "Intro.\n\n<<<<<<< Your version\nmine\n=======\ntheirs\n>>>>>>> Wren's version (v2)"
+    response = save_article(client, article, body=marked, status=STATUS_DRAFT)
+
+    assert b"unresolved conflict markers" in response.data
+    _db.session.refresh(article)
+    assert "<<<<<<<" in article.body_markdown  # work in progress is allowed
