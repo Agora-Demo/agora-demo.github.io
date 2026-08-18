@@ -351,6 +351,65 @@ class MemberProfile(db.Model):
         return f"<MemberProfile {self.user_id} listed={self.listed}>"
 
 
+class Principle(db.Model):
+    """One entry in the home page's "What we hold to be true" section.
+
+    The numbering shown on the page (01, 02, …) comes from `position`, so
+    reordering renumbers the section automatically.
+    """
+
+    __tablename__ = "principles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, index=True)
+    heading: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    updated_by: Mapped[Optional[User]] = relationship()
+
+    @staticmethod
+    def ordered() -> list["Principle"]:
+        return list(db.session.scalars(select(Principle).order_by(Principle.position, Principle.id)).all())
+
+    def __repr__(self) -> str:
+        return f"<Principle {self.position} {self.heading[:30]!r}>"
+
+
+class SiteSetting(db.Model):
+    """Small pieces of editable page copy that are not worth their own table."""
+
+    __tablename__ = "site_settings"
+
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+# Defaults live here so a missing row renders the design's original copy
+# rather than an empty page.
+SETTING_DEFAULTS = {
+    "beliefs_heading": "What we hold to be true",
+}
+
+
+def get_setting(key: str) -> str:
+    row = db.session.get(SiteSetting, key)
+    if row is not None and row.value.strip():
+        return row.value
+    return SETTING_DEFAULTS.get(key, "")
+
+
+def set_setting(key: str, value: str) -> None:
+    row = db.session.get(SiteSetting, key)
+    if row is None:
+        row = SiteSetting(key=key)
+        db.session.add(row)
+    row.value = value
+
+
 class Subscriber(db.Model):
     """Newsletter signups from the join form. Stored only; no sending in v1."""
 

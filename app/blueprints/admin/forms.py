@@ -81,5 +81,16 @@ class UserForm(FlaskForm):
     password = PasswordField("Password", validators=[Optional(), Length(min=12, max=200)])
 
 
+class PrincipleForm(FlaskForm):
+    """One entry of the home page's beliefs section."""
+
+    heading = StringField("Principle", validators=[DataRequired(), Length(max=300)])
+    body = TextAreaField("Explanation", validators=[Optional(), Length(max=600)])
+
+
+class BeliefsHeadingForm(FlaskForm):
+    heading = StringField("Section heading", validators=[DataRequired(), Length(max=120)])
+
+
 class ConfirmForm(FlaskForm):
     """Bare CSRF-protected form for destructive POST buttons."""

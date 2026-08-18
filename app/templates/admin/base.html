@@ -26,6 +26,7 @@
           <a href="{{ url_for('admin.media_library') }}" class="{{ 'text-volt-light' if section and section.startswith('admin.media') else 'text-off/70 hover:text-off' }}">Media</a>
           <a href="{{ url_for('admin.profile') }}" class="{{ 'text-volt-light' if section == 'admin.profile' else 'text-off/70 hover:text-off' }}">My profile</a>
           {% if current_user.is_admin %}
+          <a href="{{ url_for('admin.beliefs') }}" class="{{ 'text-volt-light' if section and (section.startswith('admin.beliefs') or section.startswith('admin.principle')) else 'text-off/70 hover:text-off' }}">Beliefs</a>
           <a href="{{ url_for('admin.users') }}" class="{{ 'text-volt-light' if section and section.startswith('admin.user') else 'text-off/70 hover:text-off' }}">People</a>
           {% endif %}
         </nav>

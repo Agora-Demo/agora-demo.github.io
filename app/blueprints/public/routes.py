@@ -24,9 +24,11 @@ from ...models import (
     Category,
     Media,
     MemberProfile,
+    Principle,
     STATUS_PUBLISHED,
     Subscriber,
     User,
+    get_setting,
 )
 from ...utils import utcnow
 from . import public_bp
@@ -58,7 +60,12 @@ def home():
         .order_by(Article.published_at.desc())
         .limit(HOME_DISPATCH_COUNT)
     ).all()
-    return render_template("public/home.html", dispatches=dispatches)
+    return render_template(
+        "public/home.html",
+        dispatches=dispatches,
+        principles=Principle.ordered(),
+        beliefs_heading=get_setting("beliefs_heading"),
+    )
 
 
 @public_bp.route("/dispatches/")

@@ -121,6 +121,14 @@ publish and can trash; admins manage accounts and delete permanently. Every save
 revision with a diff and one-click restore. If someone else saved while you were editing, your
 save is refused with a comparison rather than quietly overwriting their work.
 
+## Home page beliefs
+
+The "What we hold to be true" section is edited by admins at `/admin/beliefs` — the section
+heading, and each principle's statement and explanation. Numbering (01, 02, …) follows the
+stored order, so moving a principle renumbers the section; the count in the corner follows the
+data too. The move buttons submit the row they sit in, so reordering keeps any text you edited
+at the same time. Remove every principle and the section disappears from the home page.
+
 ## Members page
 
 `/members/` lists only profiles the member switched on themselves at `/admin/profile` —

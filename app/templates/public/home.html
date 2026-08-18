@@ -18,60 +18,44 @@
           accessible, transparent, and shared — a public square anyone can step into.
         </p>
         <div class="mt-8 flex flex-wrap gap-4">
-          <a href="#believe" class="bg-near text-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-volt transition">Read the manifesto</a>
-          <a href="#join" class="border border-near text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-near hover:text-off transition">Join the assembly</a>
+          <a href="#join" class="bg-near text-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-volt transition">Join the assembly</a>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Beliefs -->
+  <!-- Beliefs — edited by admins at /admin/beliefs -->
+  {% if principles %}
+  {% set count = principles | length %}
   <section id="believe" class="border-b border-near">
     <div class="mx-auto max-w-7xl px-6 py-10">
       <div class="flex items-baseline justify-between border-b border-near pb-4">
-        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">What we hold to be true</h2>
-        <span class="text-sm text-near/50">04 principles</span>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">{{ beliefs_heading }}</h2>
+        <span class="text-sm text-near/50">{{ '%02d' % count }} principle{{ '' if count == 1 else 's' }}</span>
       </div>
     </div>
     <div class="mx-auto max-w-7xl px-6 grid md:grid-cols-2">
-      <div class="border-t border-near md:border-r py-10 md:pr-10 group hover:bg-near hover:text-off transition">
-        <div class="flex items-start gap-6 px-0">
-          <span class="text-volt text-4xl font-extrabold group-hover:text-off">01</span>
-          <div>
-            <h3 class="text-2xl font-bold">Every vote is counted, and every voter can see how.</h3>
-            <p class="mt-3 text-near/60 group-hover:text-off/70">Elections must be accessible to cast and open to audit. Secrecy protects the ballot, never the process.</p>
-          </div>
-        </div>
-      </div>
-      <div class="border-t border-near py-10 md:pl-10 group hover:bg-near hover:text-off transition">
+      {% for principle in principles %}
+      {%- set left = loop.index0 is even -%}
+      {#- The final item closes the stack on every width; on two columns the
+          bottom-left cell closes the row too, but only from md up, or it would
+          double the rule on mobile. -#}
+      {%- set closes_row = count is even and loop.revindex0 == 1 -%}
+      <div class="border-t border-near{{ ' md:border-r' if left }}{{ ' border-b' if loop.last }}{{ ' md:border-b' if closes_row }} py-10 {{ 'md:pr-10' if left else 'md:pl-10' }} group hover:bg-near hover:text-off transition">
         <div class="flex items-start gap-6">
-          <span class="text-volt text-4xl font-extrabold group-hover:text-off">02</span>
+          <span class="text-volt text-4xl font-extrabold group-hover:text-off tabular-nums">{{ '%02d' % loop.index }}</span>
           <div>
-            <h3 class="text-2xl font-bold">Power answers to people, not the other way around.</h3>
-            <p class="mt-3 text-near/60 group-hover:text-off/70">Accountability is not a favor granted by those in office. It's the price of holding it.</p>
+            <h3 class="text-2xl font-bold">{{ principle.heading }}</h3>
+            {% if principle.body %}
+            <p class="mt-3 text-near/60 group-hover:text-off/70">{{ principle.body }}</p>
+            {% endif %}
           </div>
         </div>
       </div>
-      <div class="border-t border-near md:border-r py-10 md:pr-10 group hover:bg-near hover:text-off transition">
-        <div class="flex items-start gap-6">
-          <span class="text-volt text-4xl font-extrabold group-hover:text-off">03</span>
-          <div>
-            <h3 class="text-2xl font-bold">Money may speak, but it must never whisper.</h3>
-            <p class="mt-3 text-near/60 group-hover:text-off/70">Influence hidden from the public is influence stolen from it. Disclosure is non-negotiable.</p>
-          </div>
-        </div>
-      </div>
-      <div class="border-t border-b border-near py-10 md:pl-10 group hover:bg-near hover:text-off transition">
-        <div class="flex items-start gap-6">
-          <span class="text-volt text-4xl font-extrabold group-hover:text-off">04</span>
-          <div>
-            <h3 class="text-2xl font-bold">A democracy is only as wide as its narrowest door.</h3>
-            <p class="mt-3 text-near/60 group-hover:text-off/70">If participation is hard for anyone, it is unfinished for everyone. We build for the margins first.</p>
-          </div>
-        </div>
-      </div>
+      {% endfor %}
     </div>
   </section>
+  {% endif %}
 
   <!-- Work -->
   <section id="work" class="border-b border-near">

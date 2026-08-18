@@ -31,6 +31,7 @@ from ...models import (
     Category,
     Media,
     MemberProfile,
+    Principle,
     ROLE_ADMIN,
     ROLES,
     STATUS_DRAFT,
@@ -38,10 +39,12 @@ from ...models import (
     STATUS_PUBLISHED,
     STATUSES,
     User,
+    get_setting,
+    set_setting,
 )
 from ...utils import excerpt_from_markdown, slugify, unique_slug, utcnow
 from . import admin_bp
-from .forms import ArticleForm, ConfirmForm, ProfileForm, UserForm
+from .forms import ArticleForm, BeliefsHeadingForm, ConfirmForm, PrincipleForm, ProfileForm, UserForm
 
 
 def admin_required(view):
@@ -520,6 +523,133 @@ def profile():
         member=member,
         media_items=search_media(),
     )
+
+
+# ------------------------------------------------------------------ beliefs
+
+
+def _renumber_principles() -> list[Principle]:
+    """Close gaps so `position` is always 0..n-1 in display order."""
+    ordered = Principle.ordered()
+    for index, principle in enumerate(ordered):
+        principle.position = index
+    return ordered
+
+
+@admin_bp.route("/beliefs")
+@admin_required
+def beliefs():
+    return render_template(
+        "admin/beliefs.html",
+        principles=Principle.ordered(),
+        heading_form=BeliefsHeadingForm(heading=get_setting("beliefs_heading")),
+        new_form=PrincipleForm(formdata=None),
+        confirm_form=ConfirmForm(),
+    )
+
+
+@admin_bp.route("/beliefs/heading", methods=["POST"])
+@admin_required
+def beliefs_heading():
+    form = BeliefsHeadingForm()
+    if form.validate_on_submit():
+        set_setting("beliefs_heading", form.heading.data.strip())
+        db.session.commit()
+        flash("Section heading updated.", "success")
+    else:
+        flash("The section needs a heading.", "error")
+    return redirect(url_for("admin.beliefs"))
+
+
+@admin_bp.route("/beliefs/new", methods=["POST"])
+@admin_required
+def principle_new():
+    form = PrincipleForm()
+    if not form.validate_on_submit():
+        flash("A principle needs something to say — add the statement itself.", "error")
+        return redirect(url_for("admin.beliefs"))
+
+    principle = Principle(
+        position=len(Principle.ordered()),
+        heading=form.heading.data.strip(),
+        body=(form.body.data or "").strip(),
+        updated_by_id=current_user.id,
+    )
+    db.session.add(principle)
+    db.session.commit()
+    flash("Principle added to the home page.", "success")
+    return redirect(url_for("admin.beliefs"))
+
+
+def _save_principle(principle: Principle, form: PrincipleForm) -> None:
+    principle.heading = form.heading.data.strip()
+    principle.body = (form.body.data or "").strip()
+    principle.updated_by_id = current_user.id
+
+
+@admin_bp.route("/beliefs/<int:principle_id>", methods=["POST"])
+@admin_required
+def principle_update(principle_id: int):
+    principle = db.session.get(Principle, principle_id)
+    if principle is None:
+        abort(404)
+
+    form = PrincipleForm()
+    if not form.validate_on_submit():
+        flash("A principle needs a statement. Nothing was changed.", "error")
+        return redirect(url_for("admin.beliefs"))
+
+    _save_principle(principle, form)
+    db.session.commit()
+    flash("Principle saved.", "success")
+    return redirect(url_for("admin.beliefs"))
+
+
+@admin_bp.route("/beliefs/<int:principle_id>/move/<direction>", methods=["POST"])
+@admin_required
+def principle_move(principle_id: int, direction: str):
+    if direction not in ("up", "down"):
+        abort(404)
+    principle = db.session.get(Principle, principle_id)
+    if principle is None:
+        abort(404)
+
+    # Reordering submits the row's own form, so keep any edits made alongside
+    # it rather than silently dropping them.
+    form = PrincipleForm()
+    if form.validate_on_submit():
+        _save_principle(principle, form)
+
+    ordered = _renumber_principles()
+    index = ordered.index(principle)
+    swap_with = index - 1 if direction == "up" else index + 1
+    if 0 <= swap_with < len(ordered):
+        neighbour = ordered[swap_with]
+        principle.position, neighbour.position = neighbour.position, principle.position
+        db.session.commit()
+        flash(f"Moved “{principle.heading}” {direction}.", "success")
+    else:
+        db.session.commit()
+
+    return redirect(url_for("admin.beliefs"))
+
+
+@admin_bp.route("/beliefs/<int:principle_id>/delete", methods=["POST"])
+@admin_required
+def principle_delete(principle_id: int):
+    principle = db.session.get(Principle, principle_id)
+    if principle is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+
+    heading = principle.heading
+    db.session.delete(principle)
+    db.session.flush()
+    _renumber_principles()
+    db.session.commit()
+    flash(f"Removed “{heading}” from the home page.", "notice")
+    return redirect(url_for("admin.beliefs"))
 
 
 # -------------------------------------------------------------------- users

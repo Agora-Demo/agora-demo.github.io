@@ -1,0 +1,125 @@
+{% extends "admin/base.html" %}
+{% block title %}Beliefs{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">Beliefs<span class="text-volt">.</span></h1>
+    <div class="flex items-center gap-5 text-xs font-semibold uppercase tracking-[0.15em]">
+      <span class="text-near/50">{{ principles | length }} on the home page</span>
+      <a href="{{ url_for('public.home') }}#believe" class="text-near/50 hover:text-volt">View section ↗</a>
+    </div>
+  </div>
+
+  <p class="py-4 max-w-3xl text-near/60">
+    The “{{ heading_form.heading.data }}” section of the home page. Numbering follows this order,
+    so moving a principle renumbers the section. Changes are live the moment you save.
+  </p>
+
+  <div class="grid lg:grid-cols-12 gap-10">
+    <div class="lg:col-span-8 space-y-8">
+
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Section heading</h2>
+        <form method="post" action="{{ url_for('admin.beliefs_heading') }}" class="mt-4 flex flex-wrap items-end gap-4">
+          {{ heading_form.hidden_tag() }}
+          <div class="flex-1 min-w-[18rem]">
+            <label for="heading" class="sr-only">Section heading</label>
+            <input id="heading" name="heading" value="{{ heading_form.heading.data or '' }}" maxlength="120" required
+                   class="w-full bg-transparent border-b border-near py-2 text-lg focus:outline-none focus:border-volt" />
+          </div>
+          <button type="submit" class="border border-near px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">
+            Save heading
+          </button>
+        </form>
+      </section>
+
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Principles</h2>
+
+        {% if not principles %}
+        <p class="py-10 text-near/50">
+          No principles yet, so the section is hidden on the home page. Add the first one on the right.
+        </p>
+        {% endif %}
+
+        <div class="divide-y divide-near">
+          {% for principle in principles %}
+          {# One form per principle: Save, the move buttons, and Delete all
+             submit it, so reordering keeps whatever text is in the fields. #}
+          <form method="post" action="{{ url_for('admin.principle_update', principle_id=principle.id) }}" class="py-6">
+            {{ confirm_form.hidden_tag() }}
+            <div class="flex items-start gap-5">
+              <span class="text-volt text-3xl font-extrabold tabular-nums pt-1">{{ '%02d' % loop.index }}</span>
+
+              <div class="flex-1 space-y-4">
+                <div>
+                  <label for="heading-{{ principle.id }}" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Statement</label>
+                  <input id="heading-{{ principle.id }}" name="heading" value="{{ principle.heading }}" maxlength="300" required
+                         class="mt-1 w-full bg-transparent border-b border-near py-2 text-lg font-bold focus:outline-none focus:border-volt" />
+                </div>
+                <div>
+                  <label for="body-{{ principle.id }}" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Explanation</label>
+                  <textarea id="body-{{ principle.id }}" name="body" rows="2" maxlength="600"
+                            placeholder="Optional — the smaller text under the statement"
+                            class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt">{{ principle.body }}</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.15em]">
+                  <button type="submit" class="bg-near text-off px-5 py-2.5 hover:bg-volt transition">Save</button>
+
+                  <button type="submit" formaction="{{ url_for('admin.principle_move', principle_id=principle.id, direction='up') }}"
+                          class="text-near/50 hover:text-volt disabled:text-near/20 disabled:hover:text-near/20"
+                          {{ 'disabled' if loop.first }}>↑ Move up</button>
+                  <button type="submit" formaction="{{ url_for('admin.principle_move', principle_id=principle.id, direction='down') }}"
+                          class="text-near/50 hover:text-volt disabled:text-near/20 disabled:hover:text-near/20"
+                          {{ 'disabled' if loop.last }}>↓ Move down</button>
+
+                  <button type="submit" formaction="{{ url_for('admin.principle_delete', principle_id=principle.id) }}" formnovalidate
+                          onclick="return confirm('Remove “{{ principle.heading | e }}” from the home page?');"
+                          class="ml-auto text-near/40 hover:text-red-700">Delete</button>
+                </div>
+
+                {% if principle.updated_by %}
+                <p class="text-sm text-near/40">
+                  Last edited by {{ principle.updated_by.name }} · {{ principle.updated_at | datefmt('%d %b %Y, %H:%M') }}
+                </p>
+                {% endif %}
+              </div>
+            </div>
+          </form>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <aside class="lg:col-span-4">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Add a principle</h2>
+      <form method="post" action="{{ url_for('admin.principle_new') }}" class="mt-4 space-y-5">
+        {{ new_form.hidden_tag() }}
+        <div>
+          <label for="new-heading" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Statement</label>
+          <input id="new-heading" name="heading" maxlength="300" required
+                 placeholder="A democracy is only as wide as its narrowest door."
+                 class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt" />
+        </div>
+        <div>
+          <label for="new-body" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Explanation</label>
+          <textarea id="new-body" name="body" rows="3" maxlength="600"
+                    placeholder="Optional — one or two sentences."
+                    class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt"></textarea>
+        </div>
+        <button type="submit" class="w-full bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-6 py-4 hover:bg-volt transition">
+          Add to the home page
+        </button>
+      </form>
+
+      <div class="mt-6 border-t border-near pt-4 text-sm text-near/50 space-y-2">
+        <p>The section lays out in two columns, so an even number of principles fills the grid evenly.</p>
+        <p>Delete every principle and the section disappears from the home page entirely.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
