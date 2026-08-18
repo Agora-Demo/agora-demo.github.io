@@ -599,3 +599,51 @@ def test_conflict_markers_may_be_saved_as_a_draft(client, editor, login):
     assert b"unresolved conflict markers" in response.data
     _db.session.refresh(article)
     assert "<<<<<<<" in article.body_markdown  # work in progress is allowed
+
+
+# ------------------------------------------------------- the writing guide
+
+
+def test_the_editor_links_to_the_formatting_guide(client, editor, login):
+    """A first-time writer needs the link where they are typing."""
+    login(editor)
+    page = client.get("/admin/articles/new").data.decode()
+    assert "/admin/help/markdown" in page
+    assert "How to write it" in page
+
+
+def test_the_guide_renders_its_examples_through_the_real_pipeline(client, editor, login):
+    login(editor)
+    page = client.get("/admin/help/markdown").data.decode()
+
+    assert "Formatting" in page
+    # Source and rendered output sit side by side.
+    assert "## The vote, line by line" in page
+    assert "<h2>The vote, line by line</h2>" in page
+    # The chart example is a real chart, not a picture of one.
+    assert 'class="chart"' in page
+    assert "chart-fallback" in page
+    # Outbound links in the examples carry the same rel the site applies.
+    assert 'rel="nofollow noopener noreferrer"' in page
+
+
+def test_the_guide_needs_a_session(client):
+    assert client.get("/admin/help/markdown").status_code == 302
+
+
+def test_the_guide_works_before_anything_has_been_uploaded(client, editor, login):
+    """The image example falls back to a shipped file on an empty library."""
+    login(editor)
+    page = client.get("/admin/help/markdown").data.decode()
+    assert "<figcaption>" in page
+    assert "/static/img/post-landscape-1.jpg" in page
+
+
+def test_the_guide_shows_a_real_upload_when_one_exists(client, editor, login, app):
+    login(editor)
+    media, _ = process_upload(png_bytes(), "rally.png", alt_text="Members outside the statehouse")
+    _db.session.commit()
+
+    page = client.get("/admin/help/markdown").data.decode()
+    assert f"/media/{media.id}/rally.png" in page
+    assert "Members outside the statehouse" in page

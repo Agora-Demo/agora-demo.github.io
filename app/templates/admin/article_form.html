@@ -104,8 +104,13 @@
 
   <div class="grid lg:grid-cols-2 lg:divide-x divide-near border-b border-near min-h-[60vh]">
     <div class="flex flex-col" id="editor-pane">
-      <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
-        <span>Markdown</span>
+      <div class="px-6 py-2 border-b border-near flex items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
+        <span class="flex items-center gap-4">
+          <span>Markdown</span>
+          {# Opens in a new tab so an unsaved draft is never left behind. #}
+          <a href="{{ url_for('admin.markdown_help') }}" target="_blank" rel="noopener"
+             class="text-near/40 hover:text-volt">How to write it ↗</a>
+        </span>
         <span id="upload-status" class="text-near/40 normal-case tracking-normal" role="status" aria-live="polite">Drop an image anywhere to upload</span>
       </div>
       <label for="body_markdown" class="sr-only">Body</label>
@@ -203,7 +208,11 @@ series:
     data: [96000, 143000, 198000, 241000]
 ```</code></pre>
       <p class="mt-3 text-sm text-near/40">Types: line, bar, area, scatter, donut. Mistakes show as a note in the preview, never on the live page.</p>
-      <button type="button" id="insert-chart" class="mt-3 border border-near px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Insert an example</button>
+      <div class="mt-3 flex flex-wrap items-center gap-4">
+        <button type="button" id="insert-chart" class="border border-near px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Insert an example</button>
+        <a href="{{ url_for('admin.markdown_help') }}" target="_blank" rel="noopener"
+           class="text-xs font-semibold uppercase tracking-[0.15em] text-near/50 hover:text-volt">Formatting guide ↗</a>
+      </div>
     </section>
   </div>
 </form>

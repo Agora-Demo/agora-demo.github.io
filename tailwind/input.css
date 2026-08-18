@@ -47,6 +47,12 @@
     @apply mt-6;
   }
 
+  /* Headings carry a large top margin, which would open a gap when prose
+     starts with one — in the formatting guide's examples, or a preview pane. */
+  .prose-agora > :first-child {
+    margin-top: 0;
+  }
+
   .prose-agora h2 {
     @apply mt-12 text-3xl font-extrabold tracking-tight;
     text-wrap: balance;

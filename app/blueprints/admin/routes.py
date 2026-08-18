@@ -502,6 +502,103 @@ def revision_restore(article_id: int, version: int):
     return redirect(url_for("admin.article_edit", article_id=article.id))
 
 
+# ------------------------------------------------------------- writing guide
+
+# Every example is rendered through the real pipeline further down, so this page
+# can never drift from what the editor actually does.
+MARKDOWN_GUIDE = [
+    {
+        "title": "Text",
+        "note": "The headline is its own field, so start headings inside the body at level two.",
+        "items": [
+            ("A section heading", "## The vote, line by line"),
+            ("A smaller heading", "### What changed in committee"),
+            ("Emphasis", "The motion passed **unanimously**, which is *not* what anyone expected."),
+            ("A quote to pull out", "> Secrecy protects the ballot, never the process."),
+        ],
+    },
+    {
+        "title": "Links and lists",
+        "note": "Outbound links are marked nofollow automatically. Only http, https, and mailto survive.",
+        "items": [
+            ("A link", "Read the [full ruling](https://example.org/ruling) before the hearing."),
+            ("A list", "- Automatic registration\n- Same-day registration\n- Restored rights"),
+            ("A numbered list", "1. File the request\n2. Wait 20 days\n3. Publish what comes back"),
+        ],
+    },
+    {
+        "title": "Images",
+        "note": "Drag a file onto the editor and this snippet is written for you. "
+                "The text in the brackets becomes both the caption and the description "
+                "screen readers read, so write it for a person.",
+        "items": [],  # filled in below with a real image when one exists
+    },
+    {
+        "title": "Charts",
+        "note": "Supply the datapoints only — the house style does the rest, so every chart across "
+                "the site matches. Types: line, bar, area, scatter, donut.",
+        "items": [
+            (
+                "A line chart",
+                "```chart\ntype: line\ntitle: Members by year\nx: [2023, 2024, 2025, 2026]\n"
+                "series:\n  - name: Members\n    data: [143000, 198000, 241000, 268000]\n```",
+            ),
+            (
+                "Two series, as bars",
+                "```chart\ntype: bar\ntitle: Reforms won\nx: [2024, 2025, 2026]\n"
+                "series:\n  - name: Passed\n    data: [14, 9, 11]\n"
+                "  - name: Blocked\n    data: [3, 6, 2]\n```",
+            ),
+            (
+                "Shares of a whole",
+                "```chart\ntype: donut\ntitle: Where the money came from\nx: [Members, Grants, Events]\n"
+                "series:\n  - name: Share\n    data: [72, 19, 9]\n```",
+            ),
+        ],
+    },
+    {
+        "title": "Tables and rules",
+        "note": "Wide tables scroll inside themselves, so they never push the page sideways.",
+        "items": [
+            (
+                "A table",
+                "| County | Registered | Turnout |\n| --- | --- | --- |\n"
+                "| Dauphin | 41,880 | 62% |\n| Lehigh | 27,204 | 58% |",
+            ),
+            ("A divider", "Before the break.\n\n---\n\nAfter the break."),
+            ("Code", "Use `sslmode=require` in the connection string."),
+        ],
+    },
+]
+
+
+@admin_bp.route("/help/markdown")
+def markdown_help():
+    """How to write for this site, demonstrated with the real renderer."""
+    groups = [dict(group, items=list(group["items"])) for group in MARKDOWN_GUIDE]
+
+    # Show the image example with a real upload when the library has one, so the
+    # caption and responsive sources are the genuine article.
+    newest = db.session.scalar(select(Media).order_by(Media.created_at.desc()))
+    if newest is not None:
+        example_url = newest.url("content")
+        alt = newest.alt_text or "Members outside the statehouse"
+    else:
+        example_url = url_for("static", filename="img/post-landscape-1.jpg")
+        alt = "Members outside the statehouse"
+    for group in groups:
+        if group["title"] == "Images":
+            group["items"] = [("An image with a caption", f"![{alt}]({example_url})")]
+
+    for group in groups:
+        group["items"] = [
+            {"label": label, "source": source, "html": render_markdown(source)}
+            for label, source in group["items"]
+        ]
+
+    return render_template("admin/markdown_help.html", groups=groups)
+
+
 # ------------------------------------------------------------------- editor
 
 

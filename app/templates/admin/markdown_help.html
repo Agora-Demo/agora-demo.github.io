@@ -1,0 +1,92 @@
+{% extends "admin/base.html" %}
+{% block title %}Formatting guide{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">Formatting<span class="text-volt">.</span></h1>
+    <a href="{{ url_for('admin.article_new') }}" class="text-xs font-semibold uppercase tracking-[0.15em] text-near/50 hover:text-volt">
+      Start a dispatch →
+    </a>
+  </div>
+
+  <p class="py-5 max-w-3xl text-lg text-near/70 leading-relaxed">
+    Dispatches are written in Markdown: plain text with a few marks that become headings, links,
+    and lists. Everything below is rendered by the same code that publishes the site, so what you
+    see on the right is exactly what readers get.
+  </p>
+
+  <nav class="border-y border-near py-3 flex flex-wrap gap-x-8 gap-y-2 text-xs font-semibold uppercase tracking-[0.15em]" aria-label="Sections">
+    {% for group in groups %}
+    <a href="#{{ group.title | lower | replace(' ', '-') }}" class="text-near/50 hover:text-volt">{{ group.title }}</a>
+    {% endfor %}
+    <a href="#removed" class="text-near/50 hover:text-volt">What gets removed</a>
+  </nav>
+
+  {% for group in groups %}
+  <section id="{{ group.title | lower | replace(' ', '-') }}" class="pt-10">
+    <div class="flex items-baseline justify-between border-b border-near pb-3">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">{{ group.title }}</h2>
+      <span class="text-sm text-near/40">{{ '%02d' % loop.index }}</span>
+    </div>
+    {% if group.note %}
+    <p class="mt-3 max-w-3xl text-near/60">{{ group.note }}</p>
+    {% endif %}
+
+    <div class="mt-4 divide-y divide-near border-t border-near">
+      {% for item in group['items'] %}
+      <div class="grid lg:grid-cols-2 lg:divide-x divide-near">
+        <div class="py-6 lg:pr-8">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.15em] text-near/40">{{ item.label }}</p>
+          <pre class="mt-2 overflow-x-auto text-sm leading-relaxed"><code>{{ item.source }}</code></pre>
+        </div>
+        <div class="py-6 lg:pl-8">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.15em] text-volt">Reads as</p>
+          <div class="mt-2 prose-agora text-base">{{ item.html | safe }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <section id="removed" class="pt-10">
+    <div class="flex items-baseline justify-between border-b border-near pb-3">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">What gets removed</h2>
+      <span class="text-sm text-near/40">{{ '%02d' % (groups | length + 1) }}</span>
+    </div>
+    <div class="mt-4 grid md:grid-cols-2 gap-x-10 gap-y-4 max-w-4xl text-near/60">
+      <p>
+        Everything you write is cleaned before it is published. Raw HTML, <code>&lt;script&gt;</code>
+        tags, and anything that is not a heading, link, list, image, table, or chart is dropped —
+        so a stray tag can never break a page or run in a reader's browser.
+      </p>
+      <p>
+        Links to anything other than <code>http</code>, <code>https</code>, or <code>mailto</code>
+        are removed too. If something you wrote does not appear in the preview, this is usually why.
+      </p>
+      <p>
+        A chart with a mistake in it shows a short note explaining what to fix, in the preview and
+        nowhere else. A broken chart never reaches the live page.
+      </p>
+      <p>
+        Member profiles are stricter still: bold, italics, and links only. Images and charts belong
+        in dispatches.
+      </p>
+    </div>
+  </section>
+
+  <div class="mt-12 border-t border-near pt-6 flex flex-wrap items-center justify-between gap-4">
+    <p class="text-near/50">The editor previews as you type, so you never have to guess.</p>
+    <a href="{{ url_for('admin.article_new') }}" class="bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-6 py-4 hover:bg-volt transition">
+      Start a dispatch →
+    </a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}
