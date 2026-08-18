@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <div class="mx-auto max-w-7xl px-6 py-24 sm:py-32 grid grid-cols-12 gap-6">
+    <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+      <p>{% block code %}404{% endblock %}</p>
+    </div>
+    <div class="col-span-12 lg:col-span-10">
+      <h1 class="text-[13vw] lg:text-[8rem] font-extrabold leading-[0.86] tracking-tight uppercase">
+        {% block headline %}Not<br />found{% endblock %}<span class="text-volt">.</span>
+      </h1>
+      <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">{% block explanation %}That page is not here.{% endblock %}</p>
+      <div class="mt-8 flex flex-wrap gap-4">
+        <a href="{{ url_for('public.home') }}" class="bg-near text-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-volt transition">Back to the square</a>
+        <a href="{{ url_for('public.dispatches') }}" class="border border-near text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-near hover:text-off transition">Read the dispatches</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

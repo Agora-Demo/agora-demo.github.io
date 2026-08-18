@@ -1,0 +1,610 @@
+"""The backend: articles, revisions, media, member profiles, users."""
+
+from __future__ import annotations
+
+import secrets
+from difflib import unified_diff
+from functools import wraps
+
+from flask import (
+    abort,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_login import current_user, login_required
+from sqlalchemy import func, or_, select
+from werkzeug.exceptions import RequestEntityTooLarge
+
+from ...cli import ensure_category
+from ...extensions import db
+from ...markdown import render_bio, render_markdown
+from ...media import UploadError, delete_media, humanize_bytes, process_upload, references_to, search_media
+from ...models import (
+    Article,
+    ArticleRevision,
+    Category,
+    Media,
+    MemberProfile,
+    ROLE_ADMIN,
+    STATUS_DRAFT,
+    STATUS_IN_REVIEW,
+    STATUS_PUBLISHED,
+    STATUSES,
+    User,
+)
+from ...utils import excerpt_from_markdown, slugify, unique_slug, utcnow
+from . import admin_bp
+from .forms import ArticleForm, ConfirmForm, ProfileForm, UserForm
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_user.is_admin:
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def publisher_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_user.can_publish:
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+@admin_bp.before_request
+@login_required
+def require_login():
+    """Every backend route needs a session."""
+
+
+# ---------------------------------------------------------------- dashboard
+
+
+@admin_bp.route("/")
+def dashboard():
+    live = Article.deleted_at.is_(None)
+    in_review = db.session.scalars(
+        select(Article).where(live, Article.status == STATUS_IN_REVIEW).order_by(Article.updated_at.desc())
+    ).all()
+    drafts = db.session.scalars(
+        select(Article).where(live, Article.status == STATUS_DRAFT).order_by(Article.updated_at.desc()).limit(10)
+    ).all()
+    recent = db.session.scalars(
+        select(Article).where(live).order_by(Article.updated_at.desc()).limit(8)
+    ).all()
+    counts = {
+        status: db.session.scalar(
+            select(func.count()).select_from(Article).where(live, Article.status == status)
+        ) or 0
+        for status in STATUSES
+    }
+    counts["trash"] = db.session.scalar(
+        select(func.count()).select_from(Article).where(Article.deleted_at.is_not(None))
+    ) or 0
+    return render_template(
+        "admin/dashboard.html",
+        in_review=in_review,
+        drafts=drafts,
+        recent=recent,
+        counts=counts,
+        confirm_form=ConfirmForm(),
+    )
+
+
+# ----------------------------------------------------------------- articles
+
+
+@admin_bp.route("/articles")
+def articles():
+    status = (request.args.get("status") or "").strip()
+    category_slug = (request.args.get("category") or "").strip()
+    author_id = request.args.get("author", type=int)
+    query = (request.args.get("q") or "").strip()
+    show_trash = request.args.get("trash") == "1"
+
+    stmt = select(Article)
+    stmt = stmt.where(Article.deleted_at.is_not(None)) if show_trash else stmt.where(Article.deleted_at.is_(None))
+    if status in STATUSES:
+        stmt = stmt.where(Article.status == status)
+    if category_slug:
+        stmt = stmt.join(Category).where(Category.slug == category_slug)
+    if author_id:
+        stmt = stmt.where(Article.author_id == author_id)
+    if query:
+        like = f"%{query}%"
+        stmt = stmt.where(or_(Article.title.ilike(like), Article.body_markdown.ilike(like)))
+
+    page = request.args.get("page", 1, type=int)
+    pagination = db.paginate(stmt.order_by(Article.updated_at.desc()), page=page, per_page=25, error_out=False)
+
+    return render_template(
+        "admin/articles.html",
+        pagination=pagination,
+        articles=pagination.items,
+        categories=db.session.scalars(select(Category).order_by(Category.name)).all(),
+        authors=db.session.scalars(select(User).order_by(User.name)).all(),
+        filters={
+            "status": status,
+            "category": category_slug,
+            "author": author_id,
+            "q": query,
+            "trash": show_trash,
+        },
+        confirm_form=ConfirmForm(),
+    )
+
+
+def _slug_taken(slug: str, exclude_id: int | None = None) -> bool:
+    stmt = select(Article.id).where(Article.slug == slug)
+    if exclude_id:
+        stmt = stmt.where(Article.id != exclude_id)
+    return db.session.scalar(stmt) is not None
+
+
+def _record_revision(article: Article, note: str) -> None:
+    db.session.add(
+        ArticleRevision(
+            article=article,
+            version=article.current_version,
+            title=article.title,
+            excerpt=article.excerpt,
+            body_markdown=article.body_markdown,
+            note=note,
+            edited_by_id=current_user.id,
+        )
+    )
+
+
+def _apply_form(article: Article, form: ArticleForm, is_new: bool) -> None:
+    # A new article is already in the session but not yet valid (no slug), so
+    # every lookup below runs with autoflush off — otherwise the first query
+    # would try to write the half-built row.
+    with db.session.no_autoflush:
+        article.title = form.title.data.strip()
+        article.body_markdown = form.body_markdown.data or ""
+        article.body_html = render_markdown(article.body_markdown)
+        article.excerpt = (form.excerpt.data or "").strip() or excerpt_from_markdown(article.body_markdown)
+        article.featured = bool(form.featured.data)
+        article.thumbnail_id = form.thumbnail_id.data or None
+        article.category = ensure_category(form.category.data)
+
+        desired_slug = (form.slug.data or "").strip() or article.title
+        slug = slugify(desired_slug)
+        if is_new or slug != article.slug:
+            article.slug = unique_slug(slug, lambda candidate: _slug_taken(candidate, article.id))
+
+    # Authors submit for review; only editors and admins publish.
+    status = form.status.data if form.status.data in STATUSES else STATUS_DRAFT
+    if status == STATUS_PUBLISHED and not current_user.can_publish:
+        status = STATUS_IN_REVIEW
+        flash("Saved for review — publishing is done by an editor.", "notice")
+    article.status = status
+    if status == STATUS_PUBLISHED and article.published_at is None:
+        article.published_at = utcnow()
+
+    article.updated_by_id = current_user.id
+    article.current_version += 1
+    _record_revision(article, (form.note.data or "").strip())
+
+
+@admin_bp.route("/articles/new", methods=["GET", "POST"])
+def article_new():
+    form = ArticleForm()
+    if request.method == "GET":
+        form.status.data = STATUS_DRAFT
+
+    if form.validate_on_submit():
+        article = Article(author_id=current_user.id, current_version=0)
+        db.session.add(article)
+        _apply_form(article, form, is_new=True)
+        db.session.commit()
+        flash(f"“{article.title}” created.", "success")
+        return redirect(url_for("admin.article_edit", article_id=article.id))
+
+    return render_template(
+        "admin/article_form.html",
+        form=form,
+        article=None,
+        media_items=search_media(),
+        categories=db.session.scalars(select(Category).order_by(Category.name)).all(),
+        conflict=None,
+    )
+
+
+@admin_bp.route("/articles/<int:article_id>/edit", methods=["GET", "POST"])
+def article_edit(article_id: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+    if not current_user.can_edit(article):
+        abort(403)
+
+    form = ArticleForm(obj=article if request.method == "GET" else None)
+    conflict = None
+
+    if request.method == "GET":
+        form.category.data = article.category.name if article.category else ""
+        form.base_version.data = str(article.current_version)
+        form.note.data = ""
+    elif form.validate_on_submit():
+        # Optimistic lock: refuse to overwrite an edit made since this form loaded.
+        try:
+            base_version = int(form.base_version.data or 0)
+        except ValueError:
+            base_version = 0
+        if base_version != article.current_version:
+            conflict = {
+                "their_version": article.current_version,
+                "editor": article.updated_by.name if article.updated_by else "someone else",
+                "when": article.updated_at,
+            }
+            # Re-arm the form against the version that is now current, so the
+            # next Save goes through as a deliberate overwrite rather than a
+            # silent one. Nothing has been written yet.
+            form.base_version.data = str(article.current_version)
+            flash(
+                f"{conflict['editor']} saved this article while you were editing. "
+                "Nothing was overwritten — compare the versions, then save again.",
+                "error",
+            )
+        else:
+            _apply_form(article, form, is_new=False)
+            db.session.commit()
+            flash(f"Saved “{article.title}”.", "success")
+            return redirect(url_for("admin.article_edit", article_id=article.id))
+
+    return render_template(
+        "admin/article_form.html",
+        form=form,
+        article=article,
+        media_items=search_media(),
+        categories=db.session.scalars(select(Category).order_by(Category.name)).all(),
+        conflict=conflict,
+    )
+
+
+@admin_bp.route("/articles/<int:article_id>/delete", methods=["POST"])
+@publisher_required
+def article_delete(article_id: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    article.deleted_at = utcnow()
+    db.session.commit()
+    flash(f"“{article.title}” moved to trash. It can be restored.", "notice")
+    return redirect(url_for("admin.articles"))
+
+
+@admin_bp.route("/articles/<int:article_id>/restore", methods=["POST"])
+@publisher_required
+def article_restore(article_id: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    article.deleted_at = None
+    db.session.commit()
+    flash(f"“{article.title}” restored.", "success")
+    return redirect(url_for("admin.articles", trash="1"))
+
+
+@admin_bp.route("/articles/<int:article_id>/purge", methods=["POST"])
+@admin_required
+def article_purge(article_id: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    if article.deleted_at is None:
+        flash("Move an article to trash before deleting it permanently.", "error")
+        return redirect(url_for("admin.articles"))
+    title = article.title
+    db.session.delete(article)
+    db.session.commit()
+    flash(f"“{title}” deleted permanently.", "notice")
+    return redirect(url_for("admin.articles", trash="1"))
+
+
+@admin_bp.route("/articles/<int:article_id>/revisions")
+def article_revisions(article_id: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+
+    # revisions come newest-first; diff each against the one before it.
+    revisions = article.revisions
+    diffs: dict[int, dict] = {}
+    for newer, older in zip(revisions, revisions[1:]):
+        lines = list(
+            unified_diff(
+                older.body_markdown.splitlines(),
+                newer.body_markdown.splitlines(),
+                lineterm="",
+                n=2,
+            )
+        )[2:]  # drop the ---/+++ file headers
+        if lines:
+            diffs[newer.version] = {
+                "lines": lines[:400],
+                "added": sum(1 for line in lines if line.startswith("+")),
+                "removed": sum(1 for line in lines if line.startswith("-")),
+            }
+
+    return render_template(
+        "admin/revisions.html",
+        article=article,
+        revisions=revisions,
+        diffs=diffs,
+        confirm_form=ConfirmForm(),
+    )
+
+
+@admin_bp.route("/articles/<int:article_id>/revisions/<int:version>/restore", methods=["POST"])
+def revision_restore(article_id: int, version: int):
+    article = db.session.get(Article, article_id)
+    if article is None:
+        abort(404)
+    if not current_user.can_edit(article):
+        abort(403)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+
+    revision = db.session.scalar(
+        select(ArticleRevision).where(
+            ArticleRevision.article_id == article.id, ArticleRevision.version == version
+        )
+    )
+    if revision is None:
+        abort(404)
+
+    article.title = revision.title
+    article.excerpt = revision.excerpt
+    article.body_markdown = revision.body_markdown
+    article.body_html = render_markdown(revision.body_markdown)
+    article.updated_by_id = current_user.id
+    article.current_version += 1
+    _record_revision(article, f"Restored from v{version}")
+    db.session.commit()
+
+    flash(f"Restored version {version}.", "success")
+    return redirect(url_for("admin.article_edit", article_id=article.id))
+
+
+# ------------------------------------------------------------------- editor
+
+
+@admin_bp.route("/api/preview", methods=["POST"])
+def api_preview():
+    """Markdown in, sanitized HTML out — the same pipeline that publishing uses."""
+    payload = request.get_json(silent=True) or {}
+    html = render_markdown(payload.get("markdown", ""))
+    return jsonify({"html": html})
+
+
+@admin_bp.route("/api/media", methods=["POST"])
+def api_media_upload():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "No file was received."}), 400
+
+    try:
+        data = upload.read()
+        media, created = process_upload(
+            data,
+            upload.filename,
+            uploaded_by_id=current_user.id,
+            alt_text=(request.form.get("alt") or "").strip(),
+        )
+        db.session.commit()
+    except UploadError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
+    except RequestEntityTooLarge:
+        db.session.rollback()
+        return jsonify({"error": f"That file is over the {current_app.config['MAX_UPLOAD_MB']} MB limit."}), 413
+
+    return jsonify(
+        {
+            "id": media.id,
+            "url": media.url("content"),
+            "snippet": media.markdown_snippet(),
+            "filename": media.filename,
+            "alt": media.alt_text,
+            "thumb": media.url("thumb"),
+            "reused": not created,
+        }
+    )
+
+
+# -------------------------------------------------------------------- media
+
+
+@admin_bp.route("/media")
+def media_library():
+    query = (request.args.get("q") or "").strip()
+    items = search_media(query)
+    return render_template(
+        "admin/media.html",
+        items=items,
+        query=query,
+        humanize_bytes=humanize_bytes,
+        confirm_form=ConfirmForm(),
+    )
+
+
+@admin_bp.route("/media/<int:media_id>/delete", methods=["POST"])
+def media_delete(media_id: int):
+    media = db.session.get(Media, media_id)
+    if media is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+
+    used_by = references_to(media)
+    if used_by:
+        flash(
+            f"“{media.filename}” is still used by {', '.join(used_by[:3])}"
+            + (f" and {len(used_by) - 3} more" if len(used_by) > 3 else "")
+            + ". Remove it there first.",
+            "error",
+        )
+        return redirect(url_for("admin.media_library"))
+
+    filename = media.filename
+    delete_media(media)
+    db.session.commit()
+    flash(f"Deleted {filename}.", "notice")
+    return redirect(url_for("admin.media_library"))
+
+
+# ------------------------------------------------------------------ profile
+
+
+@admin_bp.route("/profile", methods=["GET", "POST"])
+def profile():
+    member = current_user.profile
+    if member is None:
+        member = MemberProfile(user_id=current_user.id)
+        db.session.add(member)
+        db.session.commit()
+
+    form = ProfileForm(obj=member if request.method == "GET" else None)
+
+    if request.method == "GET":
+        for index, link in enumerate(member.links or []):
+            if index < len(form.links.entries):
+                form.links.entries[index].form.text.data = link.get("label", "")
+                form.links.entries[index].form.url.data = link.get("url", "")
+
+    if form.validate_on_submit():
+        member.display_name = (form.display_name.data or "").strip()
+        member.public_role = (form.public_role.data or "").strip()
+        member.bio_markdown = (form.bio_markdown.data or "").strip()
+        member.bio_html = render_bio(member.bio_markdown)
+        member.photo_id = form.photo_id.data or None
+        member.links = [
+            {"label": entry.form.text.data.strip(), "url": entry.form.url.data.strip()}
+            for entry in form.links.entries
+            if (entry.form.url.data or "").strip()
+        ][: MemberProfile.MAX_LINKS]
+        member.listed = bool(form.listed.data)
+        db.session.commit()
+
+        flash(
+            "Your listing is live on the members page." if member.listed
+            else "Profile saved. Your listing is off, so nothing is public.",
+            "success",
+        )
+        return redirect(url_for("admin.profile"))
+
+    return render_template(
+        "admin/profile.html",
+        form=form,
+        member=member,
+        media_items=search_media(),
+    )
+
+
+# -------------------------------------------------------------------- users
+
+
+@admin_bp.route("/users", methods=["GET", "POST"])
+@admin_required
+def users():
+    form = UserForm()
+    if form.validate_on_submit():
+        email = form.email.data.strip().lower()
+        if db.session.scalar(select(User).where(User.email == email)):
+            flash(f"{email} already has an account.", "error")
+        else:
+            password = form.password.data or secrets.token_urlsafe(16)
+            user = User(email=email, name=form.name.data.strip(), role=form.role.data, active=True)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+            if form.password.data:
+                flash(f"Created {email}.", "success")
+            else:
+                flash(f"Created {email}. Temporary password: {password}", "success")
+        return redirect(url_for("admin.users"))
+
+    return render_template(
+        "admin/users.html",
+        form=form,
+        users=db.session.scalars(select(User).order_by(User.name)).all(),
+        confirm_form=ConfirmForm(),
+    )
+
+
+@admin_bp.route("/users/<int:user_id>/role", methods=["POST"])
+@admin_required
+def user_role(user_id: int):
+    user = db.session.get(User, user_id)
+    if user is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    role = request.form.get("role", "")
+    if role not in ("admin", "editor", "author"):
+        abort(400)
+    if user.id == current_user.id and role != ROLE_ADMIN:
+        flash("You cannot remove your own admin role — ask another admin.", "error")
+        return redirect(url_for("admin.users"))
+    user.role = role
+    db.session.commit()
+    flash(f"{user.name} is now {user.role_label.lower()}.", "success")
+    return redirect(url_for("admin.users"))
+
+
+@admin_bp.route("/users/<int:user_id>/active", methods=["POST"])
+@admin_required
+def user_active(user_id: int):
+    user = db.session.get(User, user_id)
+    if user is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    if user.id == current_user.id:
+        flash("You cannot deactivate your own account.", "error")
+        return redirect(url_for("admin.users"))
+    user.active = not user.active
+    db.session.commit()
+    # Deactivating also removes them from the members page: the directory
+    # requires an active account.
+    flash(
+        f"{user.name} deactivated — they can no longer sign in, and any listing is hidden."
+        if not user.active
+        else f"{user.name} reactivated.",
+        "notice",
+    )
+    return redirect(url_for("admin.users"))
+
+
+@admin_bp.route("/users/<int:user_id>/unlist", methods=["POST"])
+@admin_required
+def user_unlist(user_id: int):
+    """Moderation: an admin can hide a listing, but can never switch one on."""
+    user = db.session.get(User, user_id)
+    if user is None or user.profile is None:
+        abort(404)
+    if not ConfirmForm().validate_on_submit():
+        abort(400)
+    user.profile.listed = False
+    db.session.commit()
+    flash(f"{user.name} removed from the members page. Only they can list themselves again.", "notice")
+    return redirect(url_for("admin.users"))

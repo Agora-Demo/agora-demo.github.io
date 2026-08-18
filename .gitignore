@@ -1,17 +1,16 @@
-# Jekyll
-_site/
-.sass-cache/
-.jekyll-cache/
-.jekyll-metadata
-Gemfile.lock
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
 
-# Ruby
-*.gem
-.bundle
-/vendor/
+# Local environment — never commit real secrets or database URLs.
+.env
 
-# BUT allow assets/vendor (CSS/JS libraries)
-!assets/vendor/
+# Node (only used to build assets)
+node_modules/
 
 # OS
 .DS_Store

@@ -1,0 +1,148 @@
+{% extends "admin/base.html" %}
+{% block title %}My profile{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">My profile<span class="text-volt">.</span></h1>
+    <div class="flex items-center gap-4 text-xs font-semibold uppercase tracking-[0.15em]">
+      <span class="{{ 'text-volt' if member.listed else 'text-near/40' }}">
+        {{ 'Listed publicly' if member.listed else 'Not listed' }}
+      </span>
+      <a href="{{ url_for('public.members') }}" class="text-near/50 hover:text-volt">Members page ↗</a>
+    </div>
+  </div>
+
+  <form method="post" class="mt-6 grid lg:grid-cols-12 gap-10">
+    {{ form.hidden_tag() }}
+
+    <div class="lg:col-span-7 space-y-8">
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">How you appear</h2>
+        <div class="mt-4 space-y-5">
+          <div>
+            <label for="display_name" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Name or alias</label>
+            <input id="display_name" name="display_name" value="{{ form.display_name.data or '' }}" maxlength="120"
+                   placeholder="Your name, or any name you choose"
+                   class="mt-1 w-full bg-transparent border-b border-near py-2 text-lg focus:outline-none focus:border-volt" />
+            <p class="mt-1 text-sm text-near/40">Nothing is filled in from your account — this page shows only what you type here.</p>
+            {% for error in form.display_name.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+          </div>
+
+          <div>
+            <label for="public_role" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Role</label>
+            <input id="public_role" name="public_role" value="{{ form.public_role.data or '' }}" maxlength="120"
+                   placeholder="Chapter lead · Harrisburg, PA"
+                   class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt" />
+            <p class="mt-1 text-sm text-near/40">Your words, not your account permissions. Members with the same text are grouped in the filter.</p>
+          </div>
+
+          <div>
+            <label for="bio_markdown" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Background</label>
+            <textarea id="bio_markdown" name="bio_markdown" rows="5" maxlength="2000"
+                      placeholder="What you do here, in your own words."
+                      class="mt-1 w-full bg-transparent border border-near p-3 focus:outline-none focus:border-volt">{{ form.bio_markdown.data or '' }}</textarea>
+            <p class="mt-1 text-sm text-near/40">Bold, italics, and links work. Images and charts do not — those belong in dispatches.</p>
+            {% for error in form.bio_markdown.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Links</h2>
+        <p class="mt-3 text-sm text-near/50">Up to {{ member.MAX_LINKS }} — a website, or wherever you post. Addresses must start with <code>https://</code>.</p>
+        {% for error in form.links.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+        <div class="mt-3 space-y-3">
+          {% for entry in form.links %}
+          <div class="grid grid-cols-12 gap-3 items-end">
+            <div class="col-span-4">
+              <label for="{{ entry.form.text.id }}" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Label</label>
+              {{ entry.form.text(class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt", placeholder="Website") }}
+            </div>
+            <div class="col-span-8">
+              <label for="{{ entry.form.url.id }}" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Address</label>
+              {{ entry.form.url(class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt", placeholder="https://") }}
+              {% for error in entry.form.url.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Photo</h2>
+        <p class="mt-3 text-sm text-near/50">Optional. Without one your card shows a monogram — that is a real choice, not a gap.</p>
+        <div class="mt-3 max-h-64 overflow-y-auto border border-near p-3 grid grid-cols-4 sm:grid-cols-6 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="photo_id" value="" class="sr-only peer" {{ 'checked' if not form.photo_id.data }} />
+            <span class="flex aspect-square items-center justify-center border border-near text-[11px] uppercase tracking-[0.15em] text-near/50 peer-checked:bg-near peer-checked:text-off">None</span>
+          </label>
+          {% for item in media_items %}
+          <label class="cursor-pointer">
+            <input type="radio" name="photo_id" value="{{ item.id }}" class="sr-only peer" {{ 'checked' if form.photo_id.data == item.id }} />
+            <img src="{{ item.url('thumb') }}" alt="{{ item.alt_text or item.filename }}" loading="lazy"
+                 class="aspect-square w-full object-cover border-2 border-transparent peer-checked:border-volt" />
+          </label>
+          {% endfor %}
+        </div>
+        <p class="mt-2 text-sm text-near/40">
+          Upload one in the <a href="{{ url_for('admin.media_library') }}" class="hover:text-volt underline underline-offset-4">media library</a> first.
+        </p>
+      </section>
+    </div>
+
+    <aside class="lg:col-span-5 space-y-8">
+      <section class="border border-near p-6">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Your listing</h2>
+        <p class="mt-3 text-near/60">
+          The members page is opt-in and off by default. Nobody — not an editor, not an admin — can switch
+          your listing on. An admin can hide it if something is wrong; only you can put it back.
+        </p>
+        <label class="mt-5 flex items-start gap-3">
+          <input type="checkbox" name="listed" value="y" class="mt-1 accent-volt" {{ 'checked' if form.listed.data }} />
+          <span>
+            <span class="font-bold">Show me on the members page</span>
+            <span class="block text-sm text-near/50">Your photo, name, role, background, and links become public immediately.</span>
+          </span>
+        </label>
+        {% for error in form.listed.errors %}<p class="mt-2 text-sm text-red-700">{{ error }}</p>{% endfor %}
+        <button type="submit" class="mt-6 w-full bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-6 py-4 hover:bg-volt transition">
+          Save profile
+        </button>
+      </section>
+
+      <section>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">How your card looks</h2>
+        <p class="mt-3 text-sm text-near/40">As last saved. Save to update this.</p>
+        <div class="mt-4 border border-near">
+          <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+            {% if member.photo %}
+            <img src="{{ member.photo.url('content') }}" alt="Portrait of {{ member.name }}"
+                 class="w-full aspect-[4/5] object-cover grayscale" />
+            {% else %}
+            <div class="w-full aspect-[4/5] bg-near text-off group-hover:bg-off group-hover:text-near transition flex items-center justify-center" aria-hidden="true">
+              <span class="text-7xl font-extrabold tracking-tight">{{ member.monogram }}<span class="text-volt-light group-hover:text-volt">.</span></span>
+            </div>
+            {% endif %}
+            {% if member.public_role %}
+            <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">{{ member.public_role }}</p>
+            {% endif %}
+            <h3 class="mt-1 text-2xl font-bold">{{ member.name }}</h3>
+            {% if member.bio_html %}
+            <div class="mt-2 text-near/60 group-hover:text-off/70 member-bio">{{ member.bio_html | safe }}</div>
+            {% endif %}
+            {% if member.links %}
+            <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+              {% for link in member.links %}
+              <span class="text-near/50 group-hover:text-off/60">{{ link.label }} ↗</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </article>
+        </div>
+      </section>
+    </aside>
+  </form>
+</div>
+{% endblock %}

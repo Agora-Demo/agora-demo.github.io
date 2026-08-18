@@ -1,0 +1,15 @@
+{% if pagination.pages > 1 %}
+<div class="border-t border-near py-5 flex items-center justify-between text-xs font-semibold uppercase tracking-[0.15em]">
+  {% if pagination.has_prev %}
+  <a href="{{ page_url(pagination.prev_num) }}" class="hover:text-volt">← Previous</a>
+  {% else %}
+  <span class="text-near/30">← Previous</span>
+  {% endif %}
+  <span class="text-near/40">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+  {% if pagination.has_next %}
+  <a href="{{ page_url(pagination.next_num) }}" class="hover:text-volt">Next →</a>
+  {% else %}
+  <span class="text-near/30">Next →</span>
+  {% endif %}
+</div>
+{% endif %}

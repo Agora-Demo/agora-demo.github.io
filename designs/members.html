@@ -1,0 +1,220 @@
+---
+layout: null
+permalink: /designs/members.html
+---
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agora — Assembly: Members page</title>
+  <meta name="description" content="Mock-up for the Agora members page in the Assembly design: an opt-in directory where members choose to show a photo, a name or alias, a role, and their background." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            near: "#0f0f0f",
+            off: "#fbfbf9",
+            volt: { DEFAULT: "#003399", light: "#6c9bff" },
+          },
+          fontFamily: {
+            sans: ['"Archivo"', "system-ui", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-off text-near font-sans antialiased">
+
+  <!-- Proposal chrome -->
+  <div class="bg-near text-off/70 text-xs sm:text-sm">
+    <div class="mx-auto max-w-7xl px-6 py-2 flex items-center justify-between">
+      <span class="tracking-wide">PROPOSAL 03 · “Assembly” — Members page mock-up</span>
+      <a href="assembly.html" class="text-volt-light hover:underline underline-offset-4">← Assembly home page</a>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <header class="border-b border-near">
+    <nav class="mx-auto max-w-7xl px-6 h-16 flex items-center justify-between">
+      <a href="assembly.html" class="font-bold text-lg tracking-tight uppercase">Agora<span class="text-volt">.</span></a>
+      <div class="hidden md:flex items-center gap-10 text-xs font-semibold uppercase tracking-[0.15em]">
+        <a href="assembly.html#believe" class="hover:text-volt">Beliefs</a>
+        <a href="assembly.html#work" class="hover:text-volt">Work</a>
+        <a href="assembly.html#news" class="hover:text-volt">News</a>
+        <a href="#" class="text-volt" aria-current="page">Members</a>
+        <a href="assembly.html#join" class="hover:text-volt">Join</a>
+      </div>
+      <a href="assembly.html#join" class="text-xs font-semibold uppercase tracking-[0.15em] border border-near px-4 py-2 hover:bg-near hover:text-off transition">Get involved</a>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-14 sm:py-20 grid grid-cols-12 gap-6">
+      <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+        <p>The directory<br />Opt-in only<br />Member-written</p>
+        <p class="mt-6">218 listed<br />of 241K members</p>
+      </div>
+      <div class="col-span-12 lg:col-span-10">
+        <h1 class="text-[11vw] lg:text-[6.5rem] font-extrabold leading-[0.9] tracking-tight uppercase">
+          The assembly,<br />assembled<span class="text-volt">.</span>
+        </h1>
+        <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">
+          Every face here chose to be seen. Listing is opt-in and off by default — most members
+          practice quietly, and that is fine. These are the ones who raised their hands.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How the directory works -->
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-near">
+      <div class="py-8 md:pr-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Off by default</h2>
+        <p class="mt-2 text-near/60">Nobody appears here without turning their own listing on. Turn it off and the page forgets you.</p>
+      </div>
+      <div class="py-8 md:px-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Name or alias</h2>
+        <p class="mt-2 text-near/60">Show your name, or a name you choose. A photo is optional too — a monogram stands in.</p>
+      </div>
+      <div class="py-8 md:pl-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Your words</h2>
+        <p class="mt-2 text-near/60">The role, the background text, and up to five links — website or social — are written by you, about you. We publish them verbatim.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Directory -->
+  <section id="members">
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Members</h2>
+        <span class="text-sm text-near/50">218 listed · A–Z</span>
+      </div>
+
+      <!-- Role filter -->
+      <div class="py-4 flex flex-wrap gap-x-8 gap-y-2 text-xs font-semibold uppercase tracking-[0.15em]">
+        <a href="#" class="text-volt" aria-current="true">All <span class="text-near/40 font-normal">218</span></a>
+        <a href="#" class="hover:text-volt">Organizers <span class="text-near/40 font-normal">71</span></a>
+        <a href="#" class="hover:text-volt">Poll monitors <span class="text-near/40 font-normal">52</span></a>
+        <a href="#" class="hover:text-volt">Volunteers <span class="text-near/40 font-normal">42</span></a>
+        <a href="#" class="hover:text-volt">Chapter leads <span class="text-near/40 font-normal">34</span></a>
+        <a href="#" class="hover:text-volt">Research <span class="text-near/40 font-normal">19</span></a>
+      </div>
+
+      <!-- Hairline-ruled card grid -->
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-near border border-near">
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <img src="../assets/img/person-1.jpg" alt="Portrait of Jane Cooper" class="w-full aspect-[4/5] object-cover grayscale" />
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Chapter lead · Harrisburg, PA</p>
+          <h3 class="mt-1 text-2xl font-bold">Jane Cooper</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">Ran a first registration drive out of a church basement in 2014. Now trains new chapter leads across three counties.</p>
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Website ↗</a>
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Bluesky ↗</a>
+          </div>
+        </article>
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <img src="../assets/img/person-2.jpg" alt="Portrait of Devon Okafor" class="w-full aspect-[4/5] object-cover grayscale" />
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Poll monitor</p>
+          <h3 class="mt-1 text-2xl font-bold">Devon Okafor</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">An election-day fixture since 2018. Keeps a folding chair, a phone charger, and the statute book in the trunk.</p>
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Mastodon ↗</a>
+          </div>
+        </article>
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <div class="w-full aspect-[4/5] bg-near text-off group-hover:bg-off group-hover:text-near transition flex items-center justify-center">
+            <span class="text-7xl font-extrabold tracking-tight">M<span class="text-volt-light group-hover:text-volt">.</span></span>
+          </div>
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Ballot-access research</p>
+          <h3 class="mt-1 text-2xl font-bold">“Meridian”</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">Public work, private name. The research speaks either way.</p>
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Research site ↗</a>
+          </div>
+          <p class="mt-3 text-[10px] uppercase tracking-[0.15em] text-near/40 group-hover:text-off/40">Listed under an alias</p>
+        </article>
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <img src="../assets/img/person-4.jpg" alt="Portrait of Priya Raman" class="w-full aspect-[4/5] object-cover grayscale" />
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Data &amp; transparency</p>
+          <h3 class="mt-1 text-2xl font-bold">Priya Raman</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">Turns campaign-finance filings into spreadsheets anyone can read. Believes sunlight should come with column headers.</p>
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Website ↗</a>
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">LinkedIn ↗</a>
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Bluesky ↗</a>
+          </div>
+        </article>
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <img src="../assets/img/person-7.jpg" alt="Portrait of Sam Whitfield" class="w-full aspect-[4/5] object-cover grayscale" />
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Organizer · Gulf Coast</p>
+          <h3 class="mt-1 text-2xl font-bold">Sam Whitfield</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">Signed up 41 neighbors in one summer. Still knocking.</p>
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            <a href="#" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">Instagram ↗</a>
+          </div>
+        </article>
+
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          <div class="w-full aspect-[4/5] bg-near text-off group-hover:bg-off group-hover:text-near transition flex items-center justify-center">
+            <span class="text-7xl font-extrabold tracking-tight">R<span class="text-volt-light group-hover:text-volt">.</span></span>
+          </div>
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">Volunteer · Since 2020</p>
+          <h3 class="mt-1 text-2xl font-bold">“Rook”</h3>
+          <p class="mt-2 text-near/60 group-hover:text-off/70">Prefers the work to the spotlight. Shows up anyway.</p>
+          <p class="mt-3 text-[10px] uppercase tracking-[0.15em] text-near/40 group-hover:text-off/40">Listed under an alias</p>
+        </article>
+
+      </div>
+
+      <!-- Pagination -->
+      <div class="border-b border-near py-4 flex items-center justify-between text-xs font-semibold uppercase tracking-[0.15em]">
+        <span class="text-near/40">Showing 6 of 218</span>
+        <a href="#" class="hover:text-volt">Next page →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Opt-in band -->
+  <section class="border-t border-near bg-near text-off">
+    <div class="mx-auto max-w-7xl px-6 py-16 grid lg:grid-cols-12 gap-8 items-end">
+      <div class="lg:col-span-8">
+        <h2 class="text-4xl sm:text-6xl font-extrabold uppercase tracking-tight leading-[0.9]">Your seat is<br />yours to show<span class="text-volt-light">.</span></h2>
+      </div>
+      <div class="lg:col-span-4">
+        <p class="text-off/70">Not listed? Good — that's the default. If you want a face on this page, switch your listing on in your profile. You choose the photo, the name, and every word.</p>
+        <a href="#" class="mt-5 inline-block border border-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-off hover:text-near transition">Turn on your listing →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-near">
+    <div class="mx-auto max-w-7xl px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs uppercase tracking-[0.15em]">
+      <span class="font-bold text-lg normal-case tracking-tight">Agora<span class="text-volt">.</span></span>
+      <div class="flex flex-wrap gap-x-8 gap-y-2 text-near/60">
+        <a href="assembly.html#believe" class="hover:text-volt">Beliefs</a>
+        <a href="assembly.html#work" class="hover:text-volt">Work</a>
+        <a href="#members" class="hover:text-volt">Members</a>
+        <a href="assembly.html#news" class="hover:text-volt">Newsletter</a>
+        <a href="#" class="hover:text-volt">Contact</a>
+      </div>
+      <span class="text-near/40 normal-case tracking-normal">Design proposal · © Agora</span>
+    </div>
+  </footer>
+</body>
+</html>

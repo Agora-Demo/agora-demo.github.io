@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} — {{ site_name }}{% endblock %}
+{% block description %}{{ article.excerpt }}{% endblock %}
+{% block canonical %}{{ site_url }}{{ article.url }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}
+  {%- if article.thumbnail %}
+  <meta property="og:image" content="{{ site_url }}{{ article.thumbnail.url('hero') }}" />
+  {%- endif %}
+{% endblock %}
+
+{% block head_extra %}
+<script type="application/ld+json">
+{{ {
+  "@context": "https://schema.org",
+  "@type": "NewsArticle",
+  "headline": article.title,
+  "description": article.excerpt,
+  "datePublished": article.published_at | isoformat,
+  "dateModified": article.updated_at | isoformat,
+  "mainEntityOfPage": site_url ~ article.url,
+  "author": {"@type": "Person", "name": article.author.name if article.author else site_name},
+  "publisher": {"@type": "Organization", "name": site_name},
+  "articleSection": article.category.name if article.category else None,
+  "image": (site_url ~ article.thumbnail.url('hero')) if article.thumbnail else None
+} | tojson }}
+</script>
+{% endblock %}
+
+{% block content %}
+  <article>
+    <header class="border-b border-near">
+      <div class="mx-auto max-w-7xl px-6 py-14 sm:py-20 grid grid-cols-12 gap-6">
+        <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+          <p>{{ article.published_at | datefmt('%d %b') }}<br />{{ article.published_at | datefmt('%Y') }}</p>
+          {% if article.category %}
+          <p class="mt-6"><a href="{{ article.category.url }}" class="text-volt hover:underline underline-offset-4">{{ article.category.name }}</a></p>
+          {% endif %}
+          {% if article.author %}<p class="mt-6 normal-case tracking-normal text-sm">By {{ article.author.name }}</p>{% endif %}
+        </div>
+        <div class="col-span-12 lg:col-span-10">
+          <h1 class="text-[9vw] lg:text-[4.5rem] font-extrabold leading-[0.92] tracking-tight text-balance">{{ article.title }}</h1>
+          {% if article.excerpt %}
+          <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">{{ article.excerpt }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    {% if article.thumbnail %}
+    <div class="border-b border-near">
+      <div class="mx-auto max-w-7xl px-6 py-10">
+        <img src="{{ article.thumbnail.url('hero') }}"
+             srcset="{% for name, width in article.thumbnail.available_widths %}{{ article.thumbnail.url(name) }} {{ width }}w{% if not loop.last %}, {% endif %}{% endfor %}"
+             sizes="(min-width: 1280px) 1216px, 100vw"
+             alt="{{ article.thumbnail.alt_text }}" class="w-full object-cover" />
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="border-b border-near">
+      <div class="mx-auto max-w-7xl px-6 py-12 grid grid-cols-12 gap-6">
+        <div class="col-span-12 lg:col-span-8 lg:col-start-3 prose-agora">
+          {{ article.body_html | safe }}
+        </div>
+      </div>
+    </div>
+  </article>
+
+  {% if more %}
+  <section>
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Keep reading</h2>
+        <a href="{{ url_for('public.dispatches') }}" class="text-sm text-near/50 hover:text-volt">All dispatches →</a>
+      </div>
+      <div class="divide-y divide-near">
+        {% for other in more %}
+        <a href="{{ other.url }}" class="group grid grid-cols-12 gap-4 items-center py-6 hover:px-4 transition-all">
+          <span class="col-span-3 sm:col-span-2 text-sm text-near/50">{{ other.published_at | datefmt }}</span>
+          <span class="hidden sm:block sm:col-span-2 text-xs uppercase tracking-[0.15em] text-volt">{{ other.category.name if other.category else '' }}</span>
+          <h3 class="col-span-8 sm:col-span-7 text-xl sm:text-2xl font-bold group-hover:text-volt">{{ other.title }}</h3>
+          <span class="col-span-1 text-right text-xl group-hover:text-volt" aria-hidden="true">→</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+{% endblock %}

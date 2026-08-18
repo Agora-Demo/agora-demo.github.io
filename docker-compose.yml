@@ -1,17 +1,55 @@
-version: '3.8'
+# Local development: Flask with autoreload, Postgres, and a Tailwind watcher.
+# Production runs the Dockerfile on Atlasflow against an external database.
 
 services:
-  jekyll:
-    image: jekyll/jekyll:4.2.2
-    container_name: zenblog-jekyll
+  db:
+    image: postgres:16-alpine
     environment:
-      - JEKYLL_ENV=development
-    command: jekyll serve --force_polling --livereload --host 0.0.0.0
+      POSTGRES_USER: agora
+      POSTGRES_PASSWORD: agora
+      POSTGRES_DB: agora
     ports:
-      - "4000:4000"
-      - "35729:35729"
+      - "5432:5432"
     volumes:
-      - .:/srv/jekyll
-      - ./vendor/bundle:/usr/local/bundle
-    stdin_open: true
-    tty: true
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: runtime
+    command: >
+      sh -c "flask db upgrade &&
+             flask --app wsgi run --host 0.0.0.0 --port 3000 --debug"
+    environment:
+      DATABASE_URL: postgresql+psycopg://agora:agora@db:5432/agora
+      SECRET_KEY: dev-only-change-me
+      SITE_URL: http://localhost:3000
+      FLASK_APP: wsgi.py
+      FLASK_DEBUG: "1"
+      SEED_ADMIN_EMAIL: admin@example.org
+      SEED_ADMIN_PASSWORD: change-this-password
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./app:/app/app
+      - ./migrations:/app/migrations
+      - ./scripts:/app/scripts
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Rebuilds app.css whenever a template changes. Not part of the production image.
+  css:
+    image: node:20-alpine
+    working_dir: /build
+    command: sh -c "npm ci && npm run css:watch"
+    volumes:
+      - .:/build
+
+volumes:
+  pgdata:

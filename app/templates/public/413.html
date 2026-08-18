@@ -1,0 +1,5 @@
+{% extends "public/_error.html" %}
+{% block title %}File too large — {{ site_name }}{% endblock %}
+{% block code %}Error 413{% endblock %}
+{% block headline %}Too<br />large{% endblock %}
+{% block explanation %}That upload is over the {{ limit }} MB limit. Resize the image and try again.{% endblock %}

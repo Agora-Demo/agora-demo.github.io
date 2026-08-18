@@ -1,150 +1,157 @@
-# ZenBlog - Jekyll Site for GitHub Pages
+# Agora
 
-A modern, responsive blog template built with Bootstrap and powered by Jekyll for GitHub Pages.
+A civic assembly. Flask site in the **Assembly** design — Swiss-minimalist, Archivo type,
+near-black `#0f0f0f` on off-white `#fbfbf9`, volt blue `#003399`.
 
-## Features
+Articles are written in Markdown in the backend, with a live preview, drag-and-drop image
+uploads, and interactive charts built from plain datapoints. The members page is an opt-in
+directory each member controls themselves.
 
-- Built with Bootstrap 5
-- Responsive design
-- Multiple page layouts (Home, About, Contact, Category, Single Post)
-- **Dynamic blog posts** - Write posts in Markdown
-- **Featured posts slider** - Control which posts appear on homepage
-- Easy to customize with Jekyll
-- Ready for GitHub Pages deployment
+Built to the plan in [plans/assembly-flask-rewrite.md](plans/assembly-flask-rewrite.md).
 
-## Local Development
-
-### Option 1: Using Docker (Recommended)
-
-The easiest way to test the site locally without installing Ruby.
-
-**Prerequisites:**
-- Docker
-- Docker Compose (usually included with Docker Desktop)
-
-**Steps:**
-
-1. Start the Jekyll server:
-```bash
-docker-compose up
-```
-
-2. Open your browser and visit: `http://localhost:4000`
-
-3. The site will automatically reload when you make changes (live reload on port 35729)
-
-4. To stop the server, press `Ctrl+C` or run:
-```bash
-docker-compose down
-```
-
-### Option 2: Using Ruby Directly
-
-**Prerequisites:**
-- Ruby 2.7 or higher
-- Bundler
-
-**Setup:**
-
-1. Install dependencies:
-```bash
-bundle install
-```
-
-2. Run the Jekyll server:
-```bash
-bundle exec jekyll serve
-```
-
-3. Open your browser and visit: `http://localhost:4000`
-
-## Deployment to GitHub Pages
-
-1. Push your code to a GitHub repository named `username.github.io` (where `username` is your GitHub username)
-
-2. Go to your repository Settings > Pages
-
-3. Under "Source", select the branch you want to deploy (usually `main` or `master`)
-
-4. Click "Save"
-
-5. Your site will be live at `https://username.github.io` within a few minutes
-
-## Configuration
-
-Edit the `_config.yml` file to customize:
-
-- Site title and description
-- Social media links
-- Contact information
-- Navigation menu
-
-## Project Structure
-
-```
-.
-├── _config.yml          # Jekyll configuration
-├── _includes/           # Reusable components (header, footer, post cards)
-├── _layouts/            # Page layouts
-├── _posts/              # Blog posts (Markdown files)
-├── assets/              # CSS, JavaScript, images
-├── index.html           # Home page
-├── about.html           # About page
-├── contact.html         # Contact page
-├── category.html        # Category page
-├── single-post.html     # Single post page
-└── starter-page.html    # Starter page template
-```
-
-## Customization
-
-### Adding Blog Posts
-
-**📝 See [HOW-TO-ADD-POSTS.md](HOW-TO-ADD-POSTS.md) for a complete guide on creating blog posts.**
-
-Quick start:
-1. Create a file in `_posts/` folder: `YYYY-MM-DD-title.md`
-2. Add front matter with title, date, category, etc.
-3. Set `featured: true` to show post in homepage slider (max 4 posts)
-4. Write content in Markdown
-
-The homepage automatically displays:
-- Featured posts in the top slider
-- Recent posts in all sections
-- Trending posts list
-
-### Changing Colors and Styles
-
-Edit the CSS files in [assets/css/](assets/css/) to customize the appearance.
-
-### Adding New Pages
-
-Create a new HTML file with front matter:
-
-```html
----
-layout: default
-title: My New Page
-body_class: my-page-class
 ---
 
-<section>
-  <!-- Your content here -->
-</section>
+## Stack
+
+Python 3.12 · Flask 3 (app factory + blueprints) · SQLAlchemy 2 + Alembic · PostgreSQL ·
+Flask-Login / Flask-WTF · `markdown-it-py` + `nh3` · Pillow · Chart.js (self-hosted) ·
+Tailwind CSS compiled at build time · gunicorn. Deploys on [Atlasflow](https://atlasflow.com).
+
+```
+app/
+  __init__.py        create_app() factory, security headers, error pages
+  config.py          env-driven config
+  models.py          users, articles, revisions, categories, media, member profiles
+  markdown.py        the one render pipeline: parse → charts → figures → sanitize
+  charts.py          ```chart``` fences: datapoints → validated figure
+  media.py           upload validation, EXIF stripping, resizing, storage interface
+  blueprints/        public/ · admin/ · auth/
+  templates/         base.html ported from the Assembly design
+  static/            compiled CSS, editor and chart JS, vendored Chart.js
+migrations/          Alembic
+scripts/             Jekyll importer
+tailwind/            input.css + tokens
+tests/               58 tests
 ```
 
-### Modifying Header and Footer
+## Local development
 
-Edit the files in the `_includes` folder:
-- [_includes/header.html](_includes/header.html) - Site header and navigation
-- [_includes/footer.html](_includes/footer.html) - Site footer
+Everything in Docker:
 
-## Credits
+```bash
+cp .env.example .env          # then edit SECRET_KEY
+docker compose up             # web on :3000, Postgres on :5432, Tailwind watching
+```
 
-- Template: [ZenBlog by BootstrapMade](https://bootstrapmade.com/zenblog-bootstrap-blog-template/)
-- Distributed by: [ThemeWagon](https://themewagon.com)
-- Converted to Jekyll for GitHub Pages
+Or run Flask on the host against the containerised database:
 
-## License
+```bash
+docker compose up -d db
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+export FLASK_APP=wsgi.py DATABASE_URL="postgresql+psycopg://agora:agora@localhost:5432/agora"
+export SECRET_KEY=dev SITE_URL=http://localhost:3000
+.venv/bin/flask db upgrade
+.venv/bin/flask seed-admin --email you@example.org --password "a-long-password"
+.venv/bin/flask run --port 3000
+```
 
-This template is licensed under BootstrapMade. Please review their [license](https://bootstrapmade.com/license/) for usage terms.
+Sign in at `/admin/login`.
+
+**Assets.** `app/static/css/app.css` and `app/static/vendor/chart.umd.js` are committed so the
+app runs straight after a clone. Rebuild them after touching templates or tokens:
+
+```bash
+npm install
+npm run build          # or: npm run css:watch
+```
+
+**Tests:** `.venv/bin/python -m pytest` (SQLite in memory, no services needed).
+
+## Writing
+
+**Markdown** with a live preview beside the editor. The preview calls the same
+`render_markdown()` the publish step uses, so it is never a rough approximation.
+
+**Images** — drag one onto the editor, or paste from the clipboard. The server checks the file
+by its content rather than its name, strips EXIF, deduplicates by hash, generates 400/800/1600px
+variants, and drops a Markdown snippet at the cursor. A standalone image becomes a `<figure>`
+with its alt text as the caption and a `srcset` from those variants. Manage everything at
+`/admin/media`; deletion is blocked while an article or profile still uses the file.
+
+**Charts** — write only the numbers:
+
+````markdown
+```chart
+type: line
+title: Members by year
+x: [2022, 2023, 2024, 2025]
+series:
+  - name: Members
+    data: [96000, 143000, 198000, 241000]
+```
+````
+
+Types: `line`, `bar`, `area`, `scatter`, `donut`. A one-series shorthand (`data:` at the top
+level) also works, and `stacked: true`, `x_label:`, `y_label:` are available. The spec is
+validated on the server — a mistake shows as a note in the preview, never as a broken page.
+Every chart also ships its datapoints as a table, visible without JavaScript and kept in the
+accessibility tree afterwards, so feeds, crawlers, and screen readers always get real numbers.
+The look is not configurable per chart: one house theme keeps every dispatch consistent.
+
+**Collaboration.** Everyone sees everything. Authors write and submit for review; editors
+publish and can trash; admins manage accounts and delete permanently. Every save files a
+revision with a diff and one-click restore. If someone else saved while you were editing, your
+save is refused with a comparison rather than quietly overwriting their work.
+
+## Members page
+
+`/members/` lists only profiles the member switched on themselves at `/admin/profile` —
+**off by default**. Each person writes their own name or alias, role, background, up to five
+`https://` links, and picks an optional photo (a monogram tile stands in without one).
+Nobody else can switch a listing **on**, not even an admin; an admin can only switch one off,
+and deactivating an account hides its listing immediately.
+
+## Deployment (Atlasflow)
+
+Push to `main` and Atlasflow builds the `Dockerfile` and rolls it out. The container entrypoint
+runs `flask db upgrade`, then gunicorn on `$PORT` (3000). Traffic only reaches a deployment
+after its health check passes; the previous one keeps serving until then — so **migrations must
+stay backward compatible** (expand → deploy → contract).
+
+Runtime environment variables:
+
+| Name | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Pooled Postgres URL, `?sslmode=require` on managed providers. |
+| `SECRET_KEY` | Session and CSRF signing. Long, random, per environment. |
+| `SITE_URL` | Canonical origin for links, feeds, and the sitemap. No trailing slash. |
+| `PORT` | Injected by Atlasflow; defaults to 3000. |
+| `MAX_UPLOAD_MB` | Image upload cap (default 10). |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | First-run admin. Remove after launch. |
+
+The database is external (Neon, Supabase, Aiven, RDS) — Atlasflow VMs are replaced on every
+deploy and keep nothing on disk. Use the pooled connection string and an EU region.
+
+## Importing from Jekyll
+
+```bash
+flask import-jekyll --path _posts --dry-run
+flask import-jekyll --path _posts
+```
+
+Maps front matter onto articles, pulls thumbnails into the media library, and records each old
+permalink so `/YYYY/MM/DD/slug/` keeps redirecting (301) to `/dispatches/slug/`. Named authors
+become **inactive** accounts: they keep their byline but cannot sign in until an admin sets a
+password. No member profiles are created — listing is the member's own choice.
+
+## Decisions worth knowing
+
+- **SVG uploads are not accepted.** The plan left this open; raster only (JPEG, PNG, WebP, GIF)
+  is the call. A trustworthy SVG sanitizer is its own project, charts come from the fence syntax
+  rather than uploaded vectors, and PNG covers the logo case. To re-enable, add the type in
+  `app/media.py` and sanitize before `save()`.
+- **Media lives in Postgres**, behind a `save`/`open`/`delete` interface in `app/media.py`. Fine
+  at blog scale and inside the one service that gets backed up; swap in an S3-compatible driver
+  if the library outgrows it — only the bytes move.
+- **Assets are built with the pinned npm Tailwind CLI** (`package.json`) rather than the
+  standalone binary the plan named: same result, no per-architecture download in the image.

@@ -1,0 +1,66 @@
+{% extends "admin/base.html" %}
+{% block title %}Media{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">Media<span class="text-volt">.</span></h1>
+    <form method="get" class="flex items-end gap-3">
+      <div>
+        <label for="q" class="sr-only">Search</label>
+        <input id="q" name="q" value="{{ query }}" placeholder="Search filename or alt text"
+               class="bg-transparent border-b border-near py-1.5 w-56 focus:outline-none focus:border-volt" />
+      </div>
+      <button type="submit" class="border border-near px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Search</button>
+      {% if query %}<a href="{{ url_for('admin.media_library') }}" class="text-xs uppercase tracking-[0.15em] text-near/50 hover:text-volt">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  <div id="dropzone" data-upload-url="{{ url_for('admin.api_media_upload') }}"
+       class="mt-6 border-2 border-dashed border-near/40 px-6 py-10 text-center transition">
+    <p class="text-sm font-semibold uppercase tracking-[0.15em] text-near/50">Drop images here to upload</p>
+    <p class="mt-2 text-sm text-near/40">JPEG, PNG, WebP, or GIF · up to {{ config.MAX_UPLOAD_MB }} MB · metadata is stripped on upload</p>
+    <label class="mt-4 inline-block cursor-pointer border border-near px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">
+      Choose files
+      <input type="file" id="file-input" accept="image/*" multiple class="sr-only" />
+    </label>
+    <p id="upload-status" class="mt-3 text-sm text-near/50" role="status" aria-live="polite"></p>
+  </div>
+
+  {% if items %}
+  <div class="mt-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-near border border-near">
+    {% for item in items %}
+    <figure class="bg-off p-4 flex flex-col">
+      <img src="{{ item.url('thumb') }}" alt="{{ item.alt_text or item.filename }}" loading="lazy"
+           class="w-full aspect-[4/3] object-cover border border-near/10" />
+      <figcaption class="mt-3 flex-1">
+        <p class="font-bold break-all text-sm">{{ item.filename }}</p>
+        <p class="mt-1 text-xs text-near/50">
+          {{ item.width }}×{{ item.height }} · {{ humanize_bytes(item.byte_size) }}
+          · {{ item.uploaded_by.name if item.uploaded_by else 'Unknown' }}
+        </p>
+        {% if item.alt_text %}<p class="mt-1 text-xs text-near/40 italic">“{{ item.alt_text }}”</p>{% endif %}
+      </figcaption>
+      <div class="mt-3 flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.15em]">
+        <button type="button" class="copy-snippet text-near/50 hover:text-volt" data-snippet="{{ item.markdown_snippet() }}">Copy Markdown</button>
+        <form method="post" action="{{ url_for('admin.media_delete', media_id=item.id) }}"
+              onsubmit="return confirm('Delete {{ item.filename | e }}?');">
+          {{ confirm_form.hidden_tag() }}
+          <button type="submit" class="uppercase text-near/40 hover:text-red-700">Delete</button>
+        </form>
+      </div>
+    </figure>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="py-16 text-near/50">
+    {% if query %}Nothing matches “{{ query }}”.{% else %}No images yet. Drop one above, or drag a file straight into the editor.{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/media.js') }}" defer></script>
+{% endblock %}

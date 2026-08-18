@@ -1,0 +1,33 @@
+[project]
+name = "agora"
+version = "1.0.0"
+description = "Agora — a civic assembly. Flask site in the Assembly design."
+requires-python = ">=3.11"
+dependencies = [
+    "Flask>=3.0",
+    "Flask-SQLAlchemy>=3.1",
+    "Flask-Migrate>=4.0",
+    "Flask-Login>=0.6",
+    "Flask-WTF>=1.2",
+    "SQLAlchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "markdown-it-py>=3.0",
+    "nh3>=0.2",
+    "Pillow>=10.0",
+    "PyYAML>=6.0",
+    "python-frontmatter>=1.1",
+    "argon2-cffi>=23.1",
+    "email-validator>=2.0",
+    "python-dotenv>=1.0",
+    "gunicorn>=21.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

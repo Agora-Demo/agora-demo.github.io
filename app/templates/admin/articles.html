@@ -1,0 +1,116 @@
+{% extends "admin/base.html" %}
+{% block title %}Articles{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">
+      {% if filters.trash %}Trash{% else %}Articles{% endif %}<span class="text-volt">.</span>
+    </h1>
+    <div class="flex items-center gap-5 text-xs font-semibold uppercase tracking-[0.15em]">
+      {% if filters.trash %}
+      <a href="{{ url_for('admin.articles') }}" class="text-near/50 hover:text-volt">← Back to articles</a>
+      {% else %}
+      <a href="{{ url_for('admin.articles', trash='1') }}" class="text-near/50 hover:text-volt">Trash</a>
+      <a href="{{ url_for('admin.article_new') }}" class="bg-near text-off px-5 py-3 hover:bg-volt transition">New dispatch →</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <form method="get" class="py-4 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-near">
+    {% if filters.trash %}<input type="hidden" name="trash" value="1" />{% endif %}
+    <div>
+      <label for="q" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Search</label>
+      <input id="q" name="q" value="{{ filters.q }}" placeholder="Title or body"
+             class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt" />
+    </div>
+    <div>
+      <label for="status" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Status</label>
+      <select id="status" name="status" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+        <option value="">Any</option>
+        {% for value, label in status_labels.items() %}
+        <option value="{{ value }}" {{ 'selected' if filters.status == value }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="category" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Category</label>
+      <select id="category" name="category" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+        <option value="">Any</option>
+        {% for category in categories %}
+        <option value="{{ category.slug }}" {{ 'selected' if filters.category == category.slug }}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="author" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Author</label>
+      <select id="author" name="author" class="mt-1 bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">
+        <option value="">Anyone</option>
+        {% for author in authors %}
+        <option value="{{ author.id }}" {{ 'selected' if filters.author == author.id }}>{{ author.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="border border-near px-5 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Filter</button>
+    {% if filters.q or filters.status or filters.category or filters.author %}
+    <a href="{{ url_for('admin.articles', trash='1' if filters.trash else None) }}" class="text-xs uppercase tracking-[0.15em] text-near/50 hover:text-volt">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if articles %}
+  <div class="divide-y divide-near">
+    {% for article in articles %}
+    <div class="grid grid-cols-12 gap-4 items-center py-4">
+      <span class="col-span-4 sm:col-span-2 text-xs uppercase tracking-[0.15em] {{ 'text-volt' if article.status == 'published' else 'text-near/40' }}">
+        {{ article.status_label }}{% if article.featured %} · Featured{% endif %}
+      </span>
+      <div class="col-span-8 sm:col-span-5">
+        <a href="{{ url_for('admin.article_edit', article_id=article.id) }}" class="font-bold hover:text-volt">{{ article.title }}</a>
+        <span class="block text-sm text-near/50">
+          {{ article.category.name ~ ' · ' if article.category else '' }}{{ article.author.name if article.author else 'No author' }}
+          · v{{ article.current_version }}
+        </span>
+      </div>
+      <span class="col-span-6 sm:col-span-2 text-sm text-near/50">{{ article.updated_at | datefmt('%d %b %Y') }}</span>
+      <div class="col-span-6 sm:col-span-3 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs font-semibold uppercase tracking-[0.15em]">
+        {% if article.is_published %}<a href="{{ article.url }}" class="text-near/50 hover:text-volt">View ↗</a>{% endif %}
+        <a href="{{ url_for('admin.article_revisions', article_id=article.id) }}" class="text-near/50 hover:text-volt">History</a>
+        {% if filters.trash %}
+          {% if current_user.can_publish %}
+          <form method="post" action="{{ url_for('admin.article_restore', article_id=article.id) }}" class="inline">
+            {{ confirm_form.hidden_tag() }}
+            <button type="submit" class="uppercase text-near/50 hover:text-volt">Restore</button>
+          </form>
+          {% endif %}
+          {% if current_user.is_admin %}
+          <form method="post" action="{{ url_for('admin.article_purge', article_id=article.id) }}" class="inline"
+                onsubmit="return confirm('Delete “{{ article.title | e }}” permanently? This cannot be undone.');">
+            {{ confirm_form.hidden_tag() }}
+            <button type="submit" class="uppercase text-red-700 hover:underline">Delete forever</button>
+          </form>
+          {% endif %}
+        {% elif current_user.can_publish %}
+        <form method="post" action="{{ url_for('admin.article_delete', article_id=article.id) }}" class="inline"
+              onsubmit="return confirm('Move “{{ article.title | e }}” to trash?');">
+          {{ confirm_form.hidden_tag() }}
+          <button type="submit" class="uppercase text-near/50 hover:text-red-700">Trash</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="py-16 text-near/50">Nothing matches those filters.</p>
+  {% endif %}
+
+  {% if pagination.pages > 1 %}
+  <div class="border-t border-near py-5 flex items-center justify-between text-xs font-semibold uppercase tracking-[0.15em]">
+    {% if pagination.has_prev %}<a href="{{ page_url(pagination.prev_num) }}" class="hover:text-volt">← Previous</a>{% else %}<span class="text-near/30">← Previous</span>{% endif %}
+    <span class="text-near/40">Page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} total</span>
+    {% if pagination.has_next %}<a href="{{ page_url(pagination.next_num) }}" class="hover:text-volt">Next →</a>{% else %}<span class="text-near/30">Next →</span>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

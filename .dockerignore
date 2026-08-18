@@ -1,5 +1,4 @@
-# Keep the build context small and reproducible, and keep repo scaffolding
-# out of the published site (Jekyll copies anything it is handed).
+# Keep the build context small and reproducible.
 
 .git
 .gitignore
@@ -9,26 +8,24 @@
 .DS_Store
 Thumbs.db
 
-# Jekyll build output and caches — regenerated inside the image.
-_site
-.jekyll-cache
-.sass-cache
-.jekyll-metadata
+# Python local state — the image installs its own.
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+*.egg-info
 
-# Local bundle install (host arch, wrong for the image).
-vendor/bundle
-.bundle
+# Built on the host; stage 1 rebuilds both inside the image.
+node_modules
 
-# Container tooling and project docs.
-# (deploy/ stays in the context — the runtime stage copies the nginx template
-# from it; _config.yml excludes it from the published site.)
-Dockerfile
-.dockerignore
+# Secrets and local-only config.
+.env
+
+# Not part of the running app.
+tests
+plans
+designs
 docker-compose.yml
 README.md
-Readme.txt
-HOW-TO-ADD-POSTS.md
-SEO-GUIDE.md
-
-node_modules
 *.log

@@ -1,0 +1,236 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* The design commits to one visual world: near-black on off-white. */
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: theme("colors.off");
+    color: theme("colors.near");
+  }
+
+  ::selection {
+    background-color: theme("colors.volt.DEFAULT");
+    color: theme("colors.off");
+  }
+
+  :focus-visible {
+    outline: 2px solid theme("colors.volt.DEFAULT");
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* ------------------------------------------------------------------ prose */
+
+  .prose-agora {
+    @apply text-lg leading-relaxed;
+    max-width: 68ch;
+  }
+
+  .prose-agora > * + * {
+    @apply mt-6;
+  }
+
+  .prose-agora h2 {
+    @apply mt-12 text-3xl font-extrabold tracking-tight;
+    text-wrap: balance;
+  }
+
+  .prose-agora h3 {
+    @apply mt-10 text-2xl font-bold tracking-tight;
+    text-wrap: balance;
+  }
+
+  .prose-agora h4 {
+    @apply mt-8 text-lg font-bold uppercase tracking-[0.15em];
+  }
+
+  .prose-agora a {
+    @apply text-volt underline underline-offset-4 decoration-1;
+  }
+
+  .prose-agora a:hover {
+    @apply bg-volt text-off no-underline;
+  }
+
+  .prose-agora strong {
+    @apply font-bold;
+  }
+
+  .prose-agora ul,
+  .prose-agora ol {
+    @apply pl-6 space-y-2;
+  }
+
+  .prose-agora ul {
+    @apply list-disc;
+  }
+
+  .prose-agora ol {
+    @apply list-decimal;
+  }
+
+  .prose-agora li::marker {
+    @apply text-volt;
+  }
+
+  .prose-agora blockquote {
+    @apply border-l-2 border-volt pl-6 text-2xl font-bold leading-snug tracking-tight;
+  }
+
+  .prose-agora code {
+    @apply font-mono text-[0.85em];
+    background-color: rgba(15, 15, 15, 0.06);
+    padding: 0.1em 0.35em;
+  }
+
+  .prose-agora pre {
+    @apply border border-near p-4 overflow-x-auto text-sm;
+  }
+
+  .prose-agora pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+
+  .prose-agora hr {
+    @apply border-t border-near;
+  }
+
+  .prose-agora figure {
+    @apply my-10;
+  }
+
+  .prose-agora figure img {
+    @apply w-full;
+  }
+
+  .prose-agora figcaption {
+    @apply mt-3 text-xs uppercase tracking-[0.15em] text-near/50;
+  }
+
+  .prose-agora table {
+    @apply w-full border-collapse text-base;
+  }
+
+  .prose-agora thead th {
+    @apply border-b border-near pb-2 text-left text-xs font-semibold uppercase tracking-[0.15em];
+  }
+
+  .prose-agora tbody td,
+  .prose-agora tbody th {
+    @apply border-b border-near/20 py-2 text-left align-top;
+  }
+
+  /* Wide content scrolls inside itself; the page never scrolls sideways. */
+  .prose-agora .table-scroll,
+  .prose-agora table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  /* ----------------------------------------------------------------- charts */
+
+  .chart {
+    @apply my-10 border border-near p-5;
+  }
+
+  .chart-title {
+    @apply mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-near/50;
+    margin-top: 0;
+  }
+
+  .chart-canvas {
+    position: relative;
+    height: 340px;
+  }
+
+  /* Empty until the script runs, so it must not reserve space then. */
+  .chart-canvas:empty {
+    height: 0;
+  }
+
+  .chart-fallback {
+    @apply w-full border-collapse text-sm;
+    display: block;
+    overflow-x: auto;
+  }
+
+  .chart-fallback caption {
+    @apply mb-2 text-left text-xs font-semibold uppercase tracking-[0.15em] text-near/50;
+  }
+
+  .chart-fallback th,
+  .chart-fallback td {
+    @apply border-b border-near/20 px-3 py-1.5 text-left whitespace-nowrap;
+  }
+
+  .chart-fallback thead th {
+    @apply border-near text-xs font-semibold uppercase tracking-[0.15em];
+  }
+
+  .chart-fallback tbody td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Once the chart draws, the table leaves the page but stays available to
+     screen readers — the numbers are never lost. */
+  .chart-ready .chart-fallback {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .chart-error {
+    @apply my-8 border border-near/30 bg-near/5 p-4 text-base;
+  }
+
+  .chart-error-title {
+    @apply text-xs font-semibold uppercase tracking-[0.15em] text-volt;
+  }
+
+  .chart-error-message {
+    @apply mt-1;
+  }
+
+  .chart-error-source {
+    @apply mt-3 overflow-x-auto border border-near/20 p-3 text-xs;
+  }
+
+  /* ---------------------------------------------------------------- editing */
+
+  .is-dropping {
+    @apply bg-volt/5;
+    outline: 2px dashed theme("colors.volt.DEFAULT");
+    outline-offset: -6px;
+  }
+
+  .member-bio > * + * {
+    @apply mt-2;
+  }
+
+  .member-bio a {
+    @apply underline underline-offset-2;
+  }
+}

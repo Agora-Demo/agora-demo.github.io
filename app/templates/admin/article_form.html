@@ -1,0 +1,160 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ article.title if article else 'New dispatch' }}{% endblock %}
+
+{% block content %}
+<form method="post" id="article-form" data-preview-url="{{ url_for('admin.api_preview') }}" data-upload-url="{{ url_for('admin.api_media_upload') }}">
+  {{ form.hidden_tag() }}
+
+  <div class="border-b border-near sticky top-0 bg-off z-20">
+    <div class="mx-auto max-w-[1600px] px-6 py-4 flex flex-wrap items-center gap-4">
+      <div class="flex-1 min-w-[16rem]">
+        <label for="title" class="sr-only">Title</label>
+        <input id="title" name="title" value="{{ form.title.data or '' }}" required placeholder="Headline"
+               class="w-full bg-transparent text-2xl sm:text-3xl font-extrabold tracking-tight py-1 focus:outline-none placeholder-near/25" />
+        {% for error in form.title.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+      </div>
+
+      <div class="flex items-center gap-3">
+        <label for="status" class="sr-only">Status</label>
+        <select id="status" name="status" class="bg-transparent border border-near px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] focus:outline-none focus:border-volt">
+          {% for value, label in status_labels.items() %}
+          {% if value != 'published' or current_user.can_publish %}
+          <option value="{{ value }}" {{ 'selected' if form.status.data == value }}>{{ label }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+
+        {% if article and article.is_published %}
+        <a href="{{ article.url }}" class="hidden sm:inline text-xs font-semibold uppercase tracking-[0.15em] text-near/50 hover:text-volt">View ↗</a>
+        {% endif %}
+        {% if article %}
+        <a href="{{ url_for('admin.article_revisions', article_id=article.id) }}" class="hidden sm:inline text-xs font-semibold uppercase tracking-[0.15em] text-near/50 hover:text-volt">
+          History <span class="text-near/30">v{{ article.current_version }}</span>
+        </a>
+        {% endif %}
+
+        <button type="submit" class="bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-6 py-3 hover:bg-volt transition">
+          {{ 'Save' if article else 'Create' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% if conflict %}
+  <div class="border-b border-near bg-near text-off">
+    <div class="mx-auto max-w-[1600px] px-6 py-4">
+      <p class="text-xs font-semibold uppercase tracking-[0.15em] text-volt-light">Save blocked — someone else edited this</p>
+      <p class="mt-2 max-w-3xl">
+        {{ conflict.editor }} saved version {{ conflict.their_version }} at {{ conflict.when | datefmt('%H:%M on %d %b') }},
+        after you opened this editor. Your text below is untouched and nothing of theirs was overwritten.
+        <a href="{{ url_for('admin.article_revisions', article_id=article.id) }}" target="_blank" rel="noopener" class="text-volt-light underline underline-offset-4">Compare the versions</a>,
+        then reload the page to start from theirs — or press Save again to keep yours, which files your text as the next version.
+      </p>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid lg:grid-cols-2 lg:divide-x divide-near border-b border-near min-h-[60vh]">
+    <div class="flex flex-col" id="editor-pane">
+      <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
+        <span>Markdown</span>
+        <span id="upload-status" class="text-near/40 normal-case tracking-normal" role="status" aria-live="polite">Drop an image anywhere to upload</span>
+      </div>
+      <label for="body_markdown" class="sr-only">Body</label>
+      <textarea id="body_markdown" name="body_markdown" spellcheck="true"
+                class="flex-1 w-full resize-none bg-transparent px-6 py-5 font-mono text-sm leading-relaxed focus:outline-none"
+                placeholder="Write the dispatch…">{{ form.body_markdown.data or '' }}</textarea>
+    </div>
+
+    <div class="flex flex-col bg-off">
+      <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
+        <span>Preview</span>
+        <span id="preview-status" class="text-near/40 normal-case tracking-normal" role="status" aria-live="polite"></span>
+      </div>
+      <div id="preview" class="flex-1 px-6 py-5 prose-agora overflow-y-auto max-h-[80vh]">{{ (article.body_html if article else '') | safe }}</div>
+    </div>
+  </div>
+
+  <div class="mx-auto max-w-[1600px] px-6 py-8 grid lg:grid-cols-3 gap-8">
+
+    <section>
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Details</h2>
+      <div class="mt-4 space-y-5">
+        <div>
+          <label for="slug" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Slug</label>
+          <input id="slug" name="slug" value="{{ form.slug.data or '' }}" placeholder="Generated from the headline"
+                 class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt" />
+          {% if article %}<p class="mt-1 text-sm text-near/40">{{ site_url }}/dispatches/{{ article.slug }}/</p>{% endif %}
+        </div>
+        <div>
+          <label for="category" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Category</label>
+          <input id="category" name="category" value="{{ form.category.data or '' }}" list="category-options" placeholder="Politics"
+                 class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt" />
+          <datalist id="category-options">
+            {% for category in categories %}<option value="{{ category.name }}"></option>{% endfor %}
+          </datalist>
+          <p class="mt-1 text-sm text-near/40">A new name creates a new category.</p>
+        </div>
+        <div>
+          <label for="excerpt" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Excerpt</label>
+          <textarea id="excerpt" name="excerpt" rows="3" placeholder="Taken from the first paragraph if left empty"
+                    class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt">{{ form.excerpt.data or '' }}</textarea>
+        </div>
+        <label class="flex items-center gap-3 text-sm">
+          <input type="checkbox" name="featured" value="y" class="accent-volt" {{ 'checked' if form.featured.data }} />
+          Feature on the home page
+        </label>
+        <div>
+          <label for="note" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Revision note</label>
+          <input id="note" name="note" value="" placeholder="What changed, for the history"
+                 class="mt-1 w-full bg-transparent border-b border-near py-1.5 focus:outline-none focus:border-volt" />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Thumbnail</h2>
+      <div class="mt-4">
+        <div class="max-h-72 overflow-y-auto border border-near p-3 grid grid-cols-3 gap-2">
+          <label class="cursor-pointer">
+            <input type="radio" name="thumbnail_id" value="" class="sr-only peer" {{ 'checked' if not form.thumbnail_id.data }} />
+            <span class="flex aspect-square items-center justify-center border border-near text-[11px] uppercase tracking-[0.15em] text-near/50 peer-checked:bg-near peer-checked:text-off">None</span>
+          </label>
+          {% for item in media_items %}
+          <label class="cursor-pointer">
+            <input type="radio" name="thumbnail_id" value="{{ item.id }}" class="sr-only peer" {{ 'checked' if form.thumbnail_id.data == item.id }} />
+            <img src="{{ item.url('thumb') }}" alt="{{ item.alt_text or item.filename }}" loading="lazy"
+                 class="aspect-square w-full object-cover border-2 border-transparent peer-checked:border-volt" />
+          </label>
+          {% endfor %}
+        </div>
+        <p class="mt-2 text-sm text-near/40">
+          <a href="{{ url_for('admin.media_library') }}" class="hover:text-volt underline underline-offset-4">Media library</a>
+          — or drop a file on the editor to add one.
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Writing charts</h2>
+      <p class="mt-4 text-sm text-near/60">Add a fenced <code>chart</code> block with your datapoints. The look is set by the house style — you supply only the numbers.</p>
+      <pre class="mt-3 border border-near p-3 text-xs overflow-x-auto"><code>```chart
+type: line
+title: Members by year
+x: [2022, 2023, 2024, 2025]
+series:
+  - name: Members
+    data: [96000, 143000, 198000, 241000]
+```</code></pre>
+      <p class="mt-3 text-sm text-near/40">Types: line, bar, area, scatter, donut. Mistakes show as a note in the preview, never on the live page.</p>
+      <button type="button" id="insert-chart" class="mt-3 border border-near px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Insert an example</button>
+    </section>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
+{% endblock %}

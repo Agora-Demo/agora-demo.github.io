@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{% if active_category %}{{ active_category.name }} — {{ site_name }}{% else %}Dispatches — {{ site_name }}{% endif %}{% endblock %}
+{% block description %}{% if active_category %}Dispatches from Agora on {{ active_category.name|lower }}.{% else %}Every dispatch from the assembly: reporting, analysis, and notes from the work.{% endif %}{% endblock %}
+
+{% block content %}
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-14 sm:py-20 grid grid-cols-12 gap-6">
+      <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+        <p>From the<br />assembly<br />floor</p>
+        <p class="mt-6">{{ pagination.total }} published</p>
+      </div>
+      <div class="col-span-12 lg:col-span-10">
+        <h1 class="text-[12vw] lg:text-[7rem] font-extrabold leading-[0.88] tracking-tight uppercase">
+          {% if active_category %}{{ active_category.name }}{% else %}Dispatches{% endif %}<span class="text-volt">.</span>
+        </h1>
+        <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">
+          {% if active_category %}
+          Everything filed under {{ active_category.name|lower }}.
+          {% else %}
+          What we are working on, what we are finding, and what it means. Written by members, published in the open.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      {% if categories %}
+      <div class="border-b border-near pb-4 flex flex-wrap gap-x-8 gap-y-2 text-xs font-semibold uppercase tracking-[0.15em]">
+        <a href="{{ url_for('public.dispatches') }}" class="{% if not active_category %}text-volt{% else %}hover:text-volt{% endif %}"{% if not active_category %} aria-current="true"{% endif %}>All</a>
+        {% for category in categories %}
+        <a href="{{ category.url }}" class="{% if active_category and active_category.id == category.id %}text-volt{% else %}hover:text-volt{% endif %}"{% if active_category and active_category.id == category.id %} aria-current="true"{% endif %}>{{ category.name }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if articles %}
+      <div class="divide-y divide-near">
+        {% for article in articles %}
+        <a href="{{ article.url }}" class="group grid grid-cols-12 gap-4 items-center py-6 hover:px-4 transition-all">
+          <span class="col-span-3 sm:col-span-2 text-sm text-near/50">{{ article.published_at | datefmt }}</span>
+          <span class="hidden sm:block sm:col-span-2 text-xs uppercase tracking-[0.15em] text-volt">{{ article.category.name if article.category else '' }}</span>
+          <div class="col-span-8 sm:col-span-7">
+            <h2 class="text-xl sm:text-2xl font-bold group-hover:text-volt">{{ article.title }}</h2>
+            {% if article.excerpt %}<p class="mt-1 text-near/60 hidden sm:block">{{ article.excerpt }}</p>{% endif %}
+          </div>
+          <span class="col-span-1 text-right text-xl group-hover:text-volt" aria-hidden="true">→</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="py-16 text-near/50">Nothing published here yet.</p>
+      {% endif %}
+
+      {% include "public/_pagination.html" %}
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Members — {{ site_name }}{% endblock %}
+{% block description %}The opt-in directory of Agora members: everyone here chose to be listed, and wrote their own entry.{% endblock %}
+
+{% block content %}
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 py-14 sm:py-20 grid grid-cols-12 gap-6">
+      <div class="col-span-12 lg:col-span-2 text-xs uppercase tracking-[0.15em] text-near/50 leading-relaxed">
+        <p>The directory<br />Opt-in only<br />Member-written</p>
+        <p class="mt-6">{{ total_listed }} listed</p>
+      </div>
+      <div class="col-span-12 lg:col-span-10">
+        <h1 class="text-[11vw] lg:text-[6.5rem] font-extrabold leading-[0.9] tracking-tight uppercase">
+          The assembly,<br />assembled<span class="text-volt">.</span>
+        </h1>
+        <p class="mt-8 max-w-2xl text-lg text-near/70 leading-relaxed">
+          Every face here chose to be seen. Listing is opt-in and off by default — most members
+          practice quietly, and that is fine. These are the ones who raised their hands.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="border-b border-near">
+    <div class="mx-auto max-w-7xl px-6 grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-near">
+      <div class="py-8 md:pr-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Off by default</h2>
+        <p class="mt-2 text-near/60">Nobody appears here without turning their own listing on. Turn it off and the page forgets you.</p>
+      </div>
+      <div class="py-8 md:px-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Name or alias</h2>
+        <p class="mt-2 text-near/60">Show your name, or a name you choose. A photo is optional too — a monogram stands in.</p>
+      </div>
+      <div class="py-8 md:pl-8">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.15em] text-volt">Your words</h2>
+        <p class="mt-2 text-near/60">The role, the background text, and up to five links — website or social — are written by you, about you. We publish them verbatim.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="members">
+    <div class="mx-auto max-w-7xl px-6 py-10">
+      <div class="flex items-baseline justify-between border-b border-near pb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Members</h2>
+        <span class="text-sm text-near/50">{{ total_listed }} listed{% if pagination.pages > 1 %} · page {{ pagination.page }} of {{ pagination.pages }}{% endif %}</span>
+      </div>
+
+      {% if roles %}
+      <div class="py-4 flex flex-wrap gap-x-8 gap-y-2 text-xs font-semibold uppercase tracking-[0.15em]">
+        <a href="{{ url_for('public.members') }}" class="{% if not active_role %}text-volt{% else %}hover:text-volt{% endif %}"{% if not active_role %} aria-current="true"{% endif %}>All <span class="text-near/40 font-normal">{{ total_listed }}</span></a>
+        {% for role, count in roles %}
+        <a href="{{ url_for('public.members', role=role) }}" class="{% if active_role == role %}text-volt{% else %}hover:text-volt{% endif %}"{% if active_role == role %} aria-current="true"{% endif %}>{{ role }} <span class="text-near/40 font-normal">{{ count }}</span></a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if profiles %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-near border border-near">
+        {% for profile in profiles %}
+        <article class="group bg-off hover:bg-near hover:text-off transition p-6">
+          {% if profile.photo %}
+          <img src="{{ profile.photo.url('content') }}"
+               srcset="{% for name, width in profile.photo.available_widths %}{{ profile.photo.url(name) }} {{ width }}w{% if not loop.last %}, {% endif %}{% endfor %}"
+               sizes="(min-width: 1024px) 380px, (min-width: 640px) 45vw, 90vw"
+               alt="Portrait of {{ profile.name }}" loading="lazy" decoding="async"
+               class="w-full aspect-[4/5] object-cover grayscale" />
+          {% else %}
+          <div class="w-full aspect-[4/5] bg-near text-off group-hover:bg-off group-hover:text-near transition flex items-center justify-center" aria-hidden="true">
+            <span class="text-7xl font-extrabold tracking-tight">{{ profile.monogram }}<span class="text-volt-light group-hover:text-volt">.</span></span>
+          </div>
+          {% endif %}
+
+          {% if profile.public_role %}
+          <p class="mt-5 text-xs font-semibold uppercase tracking-[0.15em] text-volt group-hover:text-volt-light">{{ profile.public_role }}</p>
+          {% endif %}
+          <h3 class="mt-1 text-2xl font-bold">{{ profile.name }}</h3>
+
+          {% if profile.bio_html %}
+          <div class="mt-2 text-near/60 group-hover:text-off/70 member-bio">{{ profile.bio_html | safe }}</div>
+          {% endif %}
+
+          {% if profile.links %}
+          <div class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            {% for link in profile.links %}
+            <a href="{{ link.url }}" rel="me nofollow noopener" class="text-near/50 hover:text-volt group-hover:text-off/60 group-hover:hover:text-volt-light transition">{{ link.label }} ↗</a>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="py-16">
+        <p class="text-near/50">
+          {% if active_role %}Nobody is listed under that role yet.{% else %}Nobody has switched on a listing yet. The directory fills up as members choose to appear.{% endif %}
+        </p>
+      </div>
+      {% endif %}
+
+      {% include "public/_pagination.html" %}
+    </div>
+  </section>
+
+  <section class="border-t border-near bg-near text-off">
+    <div class="mx-auto max-w-7xl px-6 py-16 grid lg:grid-cols-12 gap-8 items-end">
+      <div class="lg:col-span-8">
+        <h2 class="text-4xl sm:text-6xl font-extrabold uppercase tracking-tight leading-[0.9]">Your seat is<br />yours to show<span class="text-volt-light">.</span></h2>
+      </div>
+      <div class="lg:col-span-4">
+        <p class="text-off/70">Not listed? Good — that's the default. If you want a face on this page, switch your listing on in your profile. You choose the photo, the name, and every word.</p>
+        <a href="{{ url_for('admin.profile') if current_user.is_authenticated else url_for('auth.login', next=url_for('admin.profile')) }}"
+           class="mt-5 inline-block border border-off text-sm font-semibold uppercase tracking-[0.15em] px-7 py-4 hover:bg-off hover:text-near transition">Turn on your listing →</a>
+      </div>
+    </div>
+  </section>
+{% endblock %}

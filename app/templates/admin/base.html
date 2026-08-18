@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Backend{% endblock %} — {{ site_name }}</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-off text-near font-sans antialiased min-h-screen flex flex-col">
+
+  <header class="border-b border-near bg-near text-off">
+    <div class="mx-auto max-w-[1600px] px-6 h-14 flex items-center justify-between gap-6">
+      <div class="flex items-center gap-8">
+        <a href="{{ url_for('admin.dashboard') }}" class="font-bold text-lg tracking-tight uppercase">{{ site_name }}<span class="text-volt-light">.</span></a>
+        <nav class="hidden md:flex items-center gap-7 text-xs font-semibold uppercase tracking-[0.15em]" aria-label="Backend">
+          {% set section = request.endpoint %}
+          <a href="{{ url_for('admin.dashboard') }}" class="{{ 'text-volt-light' if section == 'admin.dashboard' else 'text-off/70 hover:text-off' }}">Dashboard</a>
+          <a href="{{ url_for('admin.articles') }}" class="{{ 'text-volt-light' if section and section.startswith('admin.article') else 'text-off/70 hover:text-off' }}">Articles</a>
+          <a href="{{ url_for('admin.media_library') }}" class="{{ 'text-volt-light' if section and section.startswith('admin.media') else 'text-off/70 hover:text-off' }}">Media</a>
+          <a href="{{ url_for('admin.profile') }}" class="{{ 'text-volt-light' if section == 'admin.profile' else 'text-off/70 hover:text-off' }}">My profile</a>
+          {% if current_user.is_admin %}
+          <a href="{{ url_for('admin.users') }}" class="{{ 'text-volt-light' if section and section.startswith('admin.user') else 'text-off/70 hover:text-off' }}">People</a>
+          {% endif %}
+        </nav>
+      </div>
+      <div class="flex items-center gap-5 text-xs uppercase tracking-[0.15em]">
+        <a href="{{ url_for('public.home') }}" class="hidden sm:inline text-off/60 hover:text-off">View site ↗</a>
+        <span class="hidden lg:inline text-off/40 normal-case tracking-normal">{{ current_user.name }} · {{ current_user.role_label }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="border border-off/40 px-3 py-1.5 hover:bg-off hover:text-near transition">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="border-b border-near">
+      <div class="mx-auto max-w-[1600px] px-6 py-3 space-y-1 text-sm">
+        {% for category, message in messages %}
+        <p class="flex items-start gap-3">
+          <span class="text-xs font-semibold uppercase tracking-[0.15em] shrink-0 pt-0.5 {{ 'text-volt' if category != 'error' else 'text-red-700' }}">
+            {{ 'Problem' if category == 'error' else 'Note' }}
+          </span>
+          <span>{{ message }}</span>
+        </p>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

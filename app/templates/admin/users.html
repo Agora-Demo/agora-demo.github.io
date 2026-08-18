@@ -1,0 +1,111 @@
+{% extends "admin/base.html" %}
+{% block title %}People{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">People<span class="text-volt">.</span></h1>
+  </div>
+
+  <div class="grid lg:grid-cols-12 gap-10 mt-6">
+    <section class="lg:col-span-8">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Accounts</h2>
+      <div class="divide-y divide-near">
+        {% for user in users %}
+        <div class="grid grid-cols-12 gap-4 items-center py-4">
+          <div class="col-span-12 sm:col-span-5">
+            <p class="font-bold">
+              {{ user.name }}
+              {% if not user.active %}<span class="ml-2 text-[11px] uppercase tracking-[0.15em] text-near/40">Deactivated</span>{% endif %}
+              {% if user.id == current_user.id %}<span class="ml-2 text-[11px] uppercase tracking-[0.15em] text-volt">You</span>{% endif %}
+            </p>
+            <p class="text-sm text-near/50">{{ user.email }}</p>
+            {% if user.profile and user.profile.listed %}
+            <p class="text-xs uppercase tracking-[0.15em] text-volt mt-1">Listed as “{{ user.profile.name }}”</p>
+            {% endif %}
+          </div>
+
+          <div class="col-span-6 sm:col-span-3">
+            <form method="post" action="{{ url_for('admin.user_role', user_id=user.id) }}" class="flex items-center gap-2">
+              {{ confirm_form.hidden_tag() }}
+              <label for="role-{{ user.id }}" class="sr-only">Role for {{ user.name }}</label>
+              <select id="role-{{ user.id }}" name="role" class="bg-transparent border-b border-near py-1.5 text-sm focus:outline-none focus:border-volt">
+                <option value="author" {{ 'selected' if user.role == 'author' }}>Author</option>
+                <option value="editor" {{ 'selected' if user.role == 'editor' }}>Editor</option>
+                <option value="admin" {{ 'selected' if user.role == 'admin' }}>Admin</option>
+              </select>
+              <button type="submit" class="text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50 hover:text-volt">Set</button>
+            </form>
+          </div>
+
+          <div class="col-span-6 sm:col-span-4 flex flex-wrap justify-start sm:justify-end gap-x-4 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.15em]">
+            {% if user.profile and user.profile.listed %}
+            <form method="post" action="{{ url_for('admin.user_unlist', user_id=user.id) }}"
+                  onsubmit="return confirm('Hide {{ user.name | e }} from the members page? Only they can list themselves again.');">
+              {{ confirm_form.hidden_tag() }}
+              <button type="submit" class="uppercase text-near/50 hover:text-volt">Unlist</button>
+            </form>
+            {% endif %}
+            {% if user.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.user_active', user_id=user.id) }}"
+                  onsubmit="return confirm('{{ 'Reactivate' if not user.active else 'Deactivate' }} {{ user.name | e }}?');">
+              {{ confirm_form.hidden_tag() }}
+              <button type="submit" class="uppercase text-near/50 hover:{{ 'text-volt' if not user.active else 'text-red-700' }}">
+                {{ 'Reactivate' if not user.active else 'Deactivate' }}
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="mt-6 border-t border-near pt-4 text-sm text-near/50 space-y-1">
+        <p><span class="font-bold text-near">Author</span> — writes and edits their own drafts, submits them for review.</p>
+        <p><span class="font-bold text-near">Editor</span> — edits and publishes anything, moves articles to trash.</p>
+        <p><span class="font-bold text-near">Admin</span> — everything, plus these accounts and permanent deletion.</p>
+        <p class="pt-2">Deactivating an account blocks sign-in and immediately hides that person's members-page listing.</p>
+      </div>
+    </section>
+
+    <section class="lg:col-span-4">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em] border-b border-near pb-3">Add someone</h2>
+      <form method="post" class="mt-4 space-y-5">
+        {{ form.hidden_tag() }}
+        <div>
+          <label for="name" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Name</label>
+          <input id="name" name="name" value="{{ form.name.data or '' }}" required
+                 class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt" />
+          {% for error in form.name.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="email" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Email</label>
+          <input id="email" name="email" type="email" value="{{ form.email.data or '' }}" required
+                 class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt" />
+          {% for error in form.email.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+          <label for="new-role" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Role</label>
+          <select id="new-role" name="role" class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt">
+            <option value="author">Author</option>
+            <option value="editor">Editor</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div>
+          <label for="password" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="12"
+                 placeholder="Leave empty to generate one"
+                 class="mt-1 w-full bg-transparent border-b border-near py-2 focus:outline-none focus:border-volt" />
+          {% for error in form.password.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+          <p class="mt-1 text-sm text-near/40">Generated passwords are shown once, right after you create the account.</p>
+        </div>
+        <button type="submit" class="w-full bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-6 py-4 hover:bg-volt transition">
+          Create account
+        </button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

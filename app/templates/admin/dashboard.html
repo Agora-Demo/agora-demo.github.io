@@ -1,0 +1,87 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[1600px] px-6 py-8">
+
+  <div class="flex flex-wrap items-baseline justify-between gap-4 border-b border-near pb-4">
+    <h1 class="text-3xl font-extrabold tracking-tight uppercase">Dashboard<span class="text-volt">.</span></h1>
+    <a href="{{ url_for('admin.article_new') }}" class="bg-near text-off text-xs font-semibold uppercase tracking-[0.15em] px-5 py-3 hover:bg-volt transition">New dispatch →</a>
+  </div>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-near border-x border-b border-near">
+    {% for key, label in [('published', 'Published'), ('in_review', 'In review'), ('draft', 'Drafts'), ('trash', 'In trash')] %}
+    <a href="{{ url_for('admin.articles', status=key) if key != 'trash' else url_for('admin.articles', trash='1') }}"
+       class="bg-off p-6 hover:bg-near hover:text-off transition group">
+      <div class="text-4xl font-extrabold tracking-tight tabular-nums {{ 'text-volt group-hover:text-volt-light' if key == 'in_review' and counts[key] else '' }}">{{ counts[key] }}</div>
+      <p class="mt-2 text-xs uppercase tracking-[0.15em] text-near/50 group-hover:text-off/60">{{ label }}</p>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if in_review %}
+  <section class="mt-10">
+    <div class="flex items-baseline justify-between border-b border-near pb-3">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Waiting for review</h2>
+      <span class="text-sm text-near/50">{{ in_review | length }} submitted</span>
+    </div>
+    <div class="divide-y divide-near">
+      {% for article in in_review %}
+      <div class="grid grid-cols-12 gap-4 items-center py-4">
+        <span class="col-span-3 sm:col-span-2 text-xs uppercase tracking-[0.15em] text-volt">In review</span>
+        <a href="{{ url_for('admin.article_edit', article_id=article.id) }}" class="col-span-9 sm:col-span-7 font-bold hover:text-volt">{{ article.title }}</a>
+        <span class="col-span-12 sm:col-span-3 text-sm text-near/50 sm:text-right">
+          {{ article.updated_by.name if article.updated_by else '—' }} · {{ article.updated_at | datefmt('%d %b, %H:%M') }}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="mt-10 grid lg:grid-cols-2 gap-10">
+    <section>
+      <div class="flex items-baseline justify-between border-b border-near pb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Your drafts and others'</h2>
+        <a href="{{ url_for('admin.articles', status='draft') }}" class="text-sm text-near/50 hover:text-volt">All drafts →</a>
+      </div>
+      {% if drafts %}
+      <div class="divide-y divide-near">
+        {% for article in drafts %}
+        <a href="{{ url_for('admin.article_edit', article_id=article.id) }}" class="block py-3 group">
+          <span class="font-bold group-hover:text-volt">{{ article.title }}</span>
+          <span class="block text-sm text-near/50">
+            {{ article.author.name if article.author else 'Unknown' }} · edited {{ article.updated_at | datefmt('%d %b, %H:%M') }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="py-6 text-near/50">No drafts in progress.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <div class="flex items-baseline justify-between border-b border-near pb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.15em]">Recently edited</h2>
+        <a href="{{ url_for('admin.articles') }}" class="text-sm text-near/50 hover:text-volt">All articles →</a>
+      </div>
+      {% if recent %}
+      <div class="divide-y divide-near">
+        {% for article in recent %}
+        <a href="{{ url_for('admin.article_edit', article_id=article.id) }}" class="block py-3 group">
+          <span class="text-xs uppercase tracking-[0.15em] {{ 'text-volt' if article.status == 'published' else 'text-near/40' }}">{{ article.status_label }}</span>
+          <span class="block font-bold group-hover:text-volt">{{ article.title }}</span>
+          <span class="block text-sm text-near/50">
+            {{ article.updated_by.name if article.updated_by else '—' }} · {{ article.updated_at | datefmt('%d %b, %H:%M') }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="py-6 text-near/50">Nothing here yet. <a href="{{ url_for('admin.article_new') }}" class="text-volt hover:underline">Write the first dispatch.</a></p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}
