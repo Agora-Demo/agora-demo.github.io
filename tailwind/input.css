@@ -246,6 +246,20 @@
     @apply bg-near text-off border-near;
   }
 
+  /* Full width is the pane, not the text: a line of prose that runs the whole
+     width of a desk monitor is unreadable, so the column stays centred. */
+  #rich-body {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 46rem;
+  }
+
+  @media (min-width: 1280px) {
+    #rich-body {
+      max-width: 52rem;
+    }
+  }
+
   #rich-body:empty::before {
     content: "Write the dispatch…";
     @apply text-near/25;

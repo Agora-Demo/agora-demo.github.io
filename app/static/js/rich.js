@@ -114,8 +114,10 @@
         richDirty = false;
         setStatus("");
       })
-      .catch(function (error) {
-        setStatus(error.message + " Staying in Markdown.");
+      .catch(function () {
+        // Never strand someone in an empty formatted view; their text is safe
+        // in the Markdown pane either way.
+        setStatus("Could not format the text — staying in Markdown.");
         showMarkdown();
       })
       .then(function () {
@@ -139,7 +141,12 @@
       richBody.querySelectorAll("figure.chart, figure.figure, .chart-error"),
       function (node) {
         node.setAttribute("contenteditable", "false");
-        node.setAttribute("title", "Switch to Markdown to edit this");
+        node.setAttribute(
+          "title",
+          node.classList.contains("figure")
+            ? "Switch to Markdown to change this image"
+            : "Click to change this chart"
+        );
       }
     );
   }
@@ -163,6 +170,132 @@
       textarea.value = toMarkdown();
     }
   });
+
+  // ----------------------------------------------------------- chart dialog
+
+  var chartDialog = document.getElementById("chart-dialog");
+  var chartSource = document.getElementById("chart-source");
+  var chartPreview = document.getElementById("chart-dialog-preview");
+  var chartTitle = document.getElementById("chart-dialog-title");
+  var chartRemove = document.getElementById("chart-remove");
+  var editing = null; // the figure being changed, or null when adding
+  var savedRange = null;
+  var chartTimer = null;
+
+  var EXAMPLE_CHART =
+    "type: line\n" +
+    "title: Members by year\n" +
+    "x: [2023, 2024, 2025, 2026]\n" +
+    "series:\n" +
+    "  - name: Members\n" +
+    "    data: [143000, 198000, 241000, 268000]";
+
+  /** Render one fence through the server, so the dialog shows the real thing. */
+  function renderFence(source) {
+    return fetch(previewUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+      body: JSON.stringify({ markdown: "```chart\n" + source + "\n```" }),
+      credentials: "same-origin",
+    })
+      .then(function (response) {
+        if (!response.ok) throw new Error("Could not draw that chart.");
+        return response.json();
+      })
+      .then(function (payload) {
+        return payload.html || "";
+      });
+  }
+
+  function refreshChartPreview() {
+    renderFence(chartSource.value)
+      .then(function (html) {
+        chartPreview.innerHTML = html;
+        if (window.AgoraCharts) window.AgoraCharts.renderAll(chartPreview);
+      })
+      .catch(function (error) {
+        chartPreview.textContent = error.message;
+      });
+  }
+
+  function openChartDialog(figure) {
+    if (!chartDialog || !chartSource) return;
+    editing = figure || null;
+
+    // Remember where the caret was; opening the dialog takes the selection away.
+    var selection = window.getSelection();
+    savedRange =
+      selection && selection.rangeCount && richBody.contains(selection.anchorNode)
+        ? selection.getRangeAt(0).cloneRange()
+        : null;
+
+    chartSource.value = editing ? editing.getAttribute("data-chart-source") || "" : EXAMPLE_CHART;
+    chartTitle.textContent = editing ? "Change this chart" : "Add a chart";
+    chartRemove.classList.toggle("hidden", !editing);
+    refreshChartPreview();
+
+    if (typeof chartDialog.showModal === "function") chartDialog.showModal();
+    else chartDialog.setAttribute("open", "");
+    chartSource.focus();
+  }
+
+  function closeChartDialog() {
+    if (typeof chartDialog.close === "function") chartDialog.close();
+    else chartDialog.removeAttribute("open");
+    editing = null;
+    savedRange = null;
+  }
+
+  function insertChart() {
+    renderFence(chartSource.value).then(function (html) {
+      var holder = document.createElement("div");
+      holder.innerHTML = html;
+      var block = holder.firstElementChild;
+      if (!block) return;
+
+      if (editing && editing.parentNode) {
+        editing.parentNode.replaceChild(block, editing);
+      } else if (savedRange) {
+        savedRange.collapse(false);
+        savedRange.insertNode(block);
+        // Leave somewhere to keep typing after the chart.
+        var after = document.createElement("p");
+        after.innerHTML = "<br>";
+        if (block.parentNode) block.parentNode.insertBefore(after, block.nextSibling);
+      } else {
+        richBody.appendChild(block);
+      }
+
+      lockBlocks();
+      if (window.AgoraCharts) window.AgoraCharts.renderAll(richBody);
+      richDirty = true;
+      closeChartDialog();
+    });
+  }
+
+  if (chartDialog) {
+    chartSource.addEventListener("input", function () {
+      window.clearTimeout(chartTimer);
+      chartTimer = window.setTimeout(refreshChartPreview, 400);
+    });
+    document.getElementById("chart-insert").addEventListener("click", insertChart);
+    document.getElementById("chart-cancel").addEventListener("click", closeChartDialog);
+    chartRemove.addEventListener("click", function () {
+      if (editing && editing.parentNode) {
+        editing.parentNode.removeChild(editing);
+        richDirty = true;
+      }
+      closeChartDialog();
+    });
+
+    // A chart is not editable inline, so a click on one opens it here instead.
+    richBody.addEventListener("click", function (event) {
+      var figure = event.target.closest ? event.target.closest("figure.chart, .chart-error") : null;
+      if (!figure || !richBody.contains(figure)) return;
+      event.preventDefault();
+      openChartDialog(figure.classList.contains("chart") ? figure : null);
+    });
+  }
 
   // --------------------------------------------------------------- toolbar
 
@@ -240,6 +373,9 @@
     unlink: function () {
       run("unlink");
     },
+    chart: function () {
+      openChartDialog(null);
+    },
   };
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-rich-action]"), function (button) {
@@ -274,5 +410,7 @@
   } catch (error) {
     saved = null;
   }
-  if (saved === "rich") enterRich();
+  // Formatted is the way in for most people; Markdown is the deliberate choice.
+  // The markup starts in Markdown so the editor still works without JavaScript.
+  if (saved !== "markdown") enterRich();
 })();

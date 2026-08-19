@@ -127,10 +127,48 @@
       <button type="button" data-rich-action="link" title="Add a link" class="rich-tool">Link</button>
       <button type="button" data-rich-action="unlink" title="Remove the link" class="rich-tool">Unlink</button>
       <button type="button" data-rich-action="code" title="Inline code" class="rich-tool font-mono">code</button>
+      <span class="w-px h-5 bg-near/20 mx-1" aria-hidden="true"></span>
+      <button type="button" data-rich-action="chart" title="Insert a chart" class="rich-tool text-volt border-volt/40">Chart</button>
     </div>
 
     <span id="rich-status" class="text-sm text-near/50" role="status" aria-live="polite"></span>
   </div>
+
+  {# Used both to add a chart and to change one already in the text. #}
+  <dialog id="chart-dialog" class="w-[min(56rem,92vw)] border border-near bg-off p-0 backdrop:bg-near/40">
+    <div class="border-b border-near px-6 py-3 flex items-baseline justify-between">
+      <h2 class="text-sm font-semibold uppercase tracking-[0.15em]" id="chart-dialog-title">Add a chart</h2>
+      <span class="text-sm text-near/40">Types: line, bar, area, scatter, donut</span>
+    </div>
+
+    <div class="grid md:grid-cols-2 md:divide-x divide-near">
+      <div class="p-6">
+        <label for="chart-source" class="block text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
+          The datapoints
+        </label>
+        <textarea id="chart-source" rows="12" spellcheck="false"
+                  class="mt-2 w-full bg-transparent border border-near p-3 font-mono text-sm leading-relaxed focus:outline-none focus:border-volt"></textarea>
+        <p class="mt-2 text-sm text-near/40">
+          You supply the numbers; the house style does the rest.
+          <a href="{{ url_for('admin.markdown_help') }}#charts" target="_blank" rel="noopener" class="hover:text-volt underline underline-offset-4">More examples ↗</a>
+        </p>
+      </div>
+
+      <div class="p-6">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.15em] text-volt">Preview</p>
+        <div id="chart-dialog-preview" class="mt-2 prose-agora text-base min-h-[16rem]"></div>
+      </div>
+    </div>
+
+    <div class="border-t border-near px-6 py-3 flex flex-wrap items-center justify-end gap-3">
+      <button type="button" id="chart-remove"
+              class="mr-auto hidden text-[11px] font-semibold uppercase tracking-[0.15em] text-near/40 hover:text-red-700">Remove this chart</button>
+      <button type="button" id="chart-cancel"
+              class="border border-near px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] hover:bg-near hover:text-off transition">Cancel</button>
+      <button type="button" id="chart-insert"
+              class="bg-near text-off px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] hover:bg-volt transition">Add to the text</button>
+    </div>
+  </dialog>
 
   <div id="editor-panes" class="grid lg:grid-cols-2 lg:divide-x divide-near border-b border-near min-h-[60vh]">
     <div class="flex flex-col" id="editor-pane">
@@ -152,7 +190,7 @@
     <div class="hidden flex-col" id="rich-pane">
       <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
         <span>Formatted</span>
-        <span class="text-near/40 normal-case tracking-normal">Charts and images stay whole — edit those in Markdown</span>
+        <span class="text-near/40 normal-case tracking-normal">Click a chart to change it · images are edited in Markdown</span>
       </div>
       <div id="rich-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
            aria-label="Article body, formatted"

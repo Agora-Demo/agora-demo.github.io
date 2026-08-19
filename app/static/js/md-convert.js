@@ -99,7 +99,15 @@
 
     return {
       toMarkdown: function (html) {
-        return turndown.turndown(html).replace(/\n{3,}/g, "\n\n").trim();
+        return turndown
+          .turndown(html)
+          // An empty paragraph — the spacer left after an inserted block —
+          // converts to a line of spaces. Clear whitespace-only lines, but
+          // leave trailing spaces that follow text, since two of those are a
+          // deliberate hard line break.
+          .replace(/^[ \t]+$/gm, "")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
       },
     };
   }

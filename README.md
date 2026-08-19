@@ -119,11 +119,16 @@ live preview on the right, both from the same `render_markdown()` the publish st
 turn a line into a heading, add a link. Switch whenever; the article is only ever Markdown, and
 the choice is remembered between sessions.
 
+Formatted is the default; Markdown is the deliberate choice, and whichever you pick is
+remembered. Charts can be added there too: the **Chart** button opens a panel where you type the
+datapoints and watch the chart draw, and clicking a chart already in the text reopens it to
+change or remove. Images are still inserted by dropping a file on the Markdown pane.
+
 Switching back converts the document to Markdown with the rules in
 [`app/static/js/md-convert.js`](app/static/js/md-convert.js) — and only if you actually edited
 something, so looking at the formatted view never reformats your text. Charts and images are
-single uneditable blocks there and are restored exactly as written, so a round trip never
-reflows chart data or rewrites an image tag. Edit those in Markdown mode.
+single blocks there, restored from the source they were written with, so a round trip never
+reflows chart data or rewrites an image tag.
 
 `npm run test:js` checks that Markdown → HTML → Markdown returns the original, against fixtures
 rendered by the real pipeline (`npm run fixtures` regenerates them after a pipeline change).
