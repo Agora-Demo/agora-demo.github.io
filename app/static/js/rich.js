@@ -110,6 +110,7 @@
       .then(function (payload) {
         richBody.innerHTML = payload.html || "<p><br></p>";
         lockBlocks();
+        ensureEdges();
         if (window.AgoraCharts) window.AgoraCharts.renderAll(richBody);
         richDirty = false;
         setStatus("");
@@ -133,6 +134,44 @@
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     }
     showMarkdown();
+  }
+
+  var ATOMIC = "figure.chart, figure.figure, .chart-error";
+
+  function emptyParagraph() {
+    var paragraph = document.createElement("p");
+    paragraph.innerHTML = "<br>";
+    return paragraph;
+  }
+
+  function putCaretIn(node) {
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(true);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  /**
+   * Keep somewhere to type at both ends of the document.
+   *
+   * A chart or image is uneditable, so when one is the first or last thing in
+   * the article there is no position for the caret above or below it and the
+   * text simply cannot be continued. These spacers are empty paragraphs, which
+   * the converter drops, so they never reach the Markdown.
+   */
+  function ensureEdges() {
+    if (!richBody.firstElementChild) {
+      richBody.appendChild(emptyParagraph());
+      return;
+    }
+    if (richBody.firstElementChild.matches(ATOMIC)) {
+      richBody.insertBefore(emptyParagraph(), richBody.firstElementChild);
+    }
+    if (richBody.lastElementChild.matches(ATOMIC)) {
+      richBody.appendChild(emptyParagraph());
+    }
   }
 
   /** Charts and images are atomic: editable as blocks, not as their innards. */
@@ -162,6 +201,30 @@
 
   richBody.addEventListener("input", function () {
     richDirty = true;
+  });
+
+  // Clicking the empty space under the article should start a paragraph there,
+  // which is the only way to get past a chart or image sitting at the very end.
+  richBody.addEventListener("mousedown", function (event) {
+    if (event.target !== richBody) return;
+    event.preventDefault();
+
+    var last = richBody.lastElementChild;
+    if (last && !last.matches(ATOMIC)) {
+      // Carry on at the end of what is already there rather than stacking up
+      // empty paragraphs every time someone clicks the margin.
+      var range = document.createRange();
+      range.selectNodeContents(last);
+      range.collapse(false);
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+
+    var paragraph = emptyParagraph();
+    richBody.appendChild(paragraph);
+    putCaretIn(paragraph);
   });
 
   // Whatever mode is open, the form always posts Markdown.
@@ -258,18 +321,22 @@
       } else if (savedRange) {
         savedRange.collapse(false);
         savedRange.insertNode(block);
-        // Leave somewhere to keep typing after the chart.
-        var after = document.createElement("p");
-        after.innerHTML = "<br>";
-        if (block.parentNode) block.parentNode.insertBefore(after, block.nextSibling);
+        if (block.parentNode && !block.nextElementSibling) {
+          block.parentNode.insertBefore(emptyParagraph(), block.nextSibling);
+        }
       } else {
         richBody.appendChild(block);
       }
 
       lockBlocks();
+      ensureEdges();
       if (window.AgoraCharts) window.AgoraCharts.renderAll(richBody);
       richDirty = true;
       closeChartDialog();
+
+      // Put the caret after the chart so typing continues below it.
+      var next = block.nextElementSibling;
+      if (next && !next.matches(ATOMIC)) putCaretIn(next);
     });
   }
 
@@ -283,6 +350,7 @@
     chartRemove.addEventListener("click", function () {
       if (editing && editing.parentNode) {
         editing.parentNode.removeChild(editing);
+        ensureEdges();
         richDirty = true;
       }
       closeChartDialog();
