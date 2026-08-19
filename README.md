@@ -100,6 +100,17 @@ npm run build          # or: npm run css:watch
 
 **Tests:** `.venv/bin/python -m pytest` (SQLite in memory, no services needed).
 
+**After changing the render pipeline.** `body_html` is rendered when an article is saved, so a
+fix in `app/markdown.py` only reaches already-saved text once it is re-rendered:
+
+```bash
+flask rerender --dry-run     # list what would change
+flask rerender               # re-render from the stored Markdown
+```
+
+It touches nothing else — no new version, no revision, and `updated_at` is left alone so the
+sitemap does not claim every article was edited today.
+
 ## Writing
 
 **Markdown** with a live preview beside the editor. The preview calls the same

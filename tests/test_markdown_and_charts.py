@@ -108,3 +108,61 @@ def test_bios_take_inline_formatting_but_never_images_or_charts():
 def test_bio_links_must_be_https_or_mailto():
     assert "http://insecure.example" not in render_bio("[x](http://insecure.example)")
     assert "https://secure.example" in render_bio("[x](https://secure.example)")
+
+
+# --------------------------------------------------- escaping image figures
+#
+# The bug: attribute values were read back out of already-rendered HTML and
+# escaped a second time, so an apostrophe in the alt text surfaced to readers as
+# a literal &#x27; and an & in a URL became &amp;amp;, breaking the src.
+
+
+def test_an_apostrophe_in_alt_text_reads_normally():
+    html = render_markdown(
+        "![Europe's Guide to Surviving Another Trump Presidency](/media/8/post-landscape-6.jpg?v=content)"
+    )
+    assert "<figcaption>Europe's Guide to Surviving Another Trump Presidency</figcaption>" in html
+    assert 'alt="Europe\'s Guide to Surviving Another Trump Presidency"' in html
+    assert "&#x27;" not in html
+    assert "&amp;#" not in html
+
+
+def test_an_ampersand_survives_in_the_url_and_the_caption():
+    html = render_markdown("![Two words & more](/media/8/a.jpg?v=content&w=800)")
+    # Escaped exactly once: the browser reads back the single & it was given.
+    assert 'src="/media/8/a.jpg?v=content&amp;w=800"' in html
+    assert "&amp;amp;" not in html
+    assert "<figcaption>Two words &amp; more</figcaption>" in html
+
+
+def test_quotes_in_alt_text_stay_inside_the_attribute():
+    html = render_markdown('![A "quoted" phrase](/media/8/b.jpg)')
+    assert 'alt="A &quot;quoted&quot; phrase"' in html
+    assert "<figcaption>A \"quoted\" phrase</figcaption>" in html
+
+
+@pytest.mark.parametrize(
+    "alt",
+    [
+        '"><script>alert(1)</script>',
+        "\" onerror=\"alert(1)",
+        "<img src=x onerror=alert(1)>",
+        "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;",
+    ],
+)
+def test_decoding_alt_text_cannot_break_out_of_the_tag(alt):
+    """Values are decoded before being re-escaped — that must not open a hole.
+
+    The property is structural: whatever the text says, it stays *inside* the
+    quoted value and never becomes an attribute of its own. ("onerror=" may
+    legitimately appear as data within alt, which is why this checks the parsed
+    attribute names rather than the raw string.)
+    """
+    html = render_markdown(f"![{alt}](/media/8/c.jpg)")
+    assert "<script" not in html
+    assert html.count("<img") == 1
+
+    tag = re.search(r"<img\s[^>]*>", html).group(0)
+    names = {name.lower() for name, _ in re.findall(r'(\w[\w-]*)="([^"]*)"', tag)}
+    assert not any(name.startswith("on") for name in names), names
+    assert names <= {"src", "alt", "title", "loading", "decoding", "srcset", "sizes", "width", "height", "class"}

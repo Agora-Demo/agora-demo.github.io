@@ -647,3 +647,28 @@ def test_the_guide_shows_a_real_upload_when_one_exists(client, editor, login, ap
     page = client.get("/admin/help/markdown").data.decode()
     assert f"/media/{media.id}/rally.png" in page
     assert "Members outside the statehouse" in page
+
+
+def test_rerender_repairs_stored_html_without_touching_the_article(client, editor, login, app):
+    """body_html is derived, so a render fix reaches saved text through this."""
+    login(editor)
+    create_article(client, body_markdown="![Europe's Guide](/media/8/a.jpg)")
+    article = _db.session.scalar(select(Article))
+
+    article.body_html = "<p>stale &amp;#x27;</p>"
+    _db.session.commit()
+    # Captured after the setup edit, so only the rerender is under test.
+    version, updated, edited_by = article.current_version, article.updated_at, article.updated_by_id
+    revisions = len(article.revisions)
+
+    result = app.test_cli_runner().invoke(args=["rerender"])
+    assert "Re-rendered 1 of 1" in result.output
+
+    _db.session.refresh(article)
+    assert "<figcaption>Europe's Guide</figcaption>" in article.body_html
+    assert "&amp;#x27;" not in article.body_html
+    # Nothing else moved: no new version, no revision, no edit trail.
+    assert article.current_version == version
+    assert article.updated_at == updated
+    assert article.updated_by_id == edited_by
+    assert len(article.revisions) == revisions

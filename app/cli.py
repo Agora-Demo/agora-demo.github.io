@@ -8,6 +8,7 @@ import secrets
 import click
 from flask import Flask
 from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
 
 from .extensions import db
 from .models import ROLE_ADMIN, Category, User
@@ -17,6 +18,7 @@ def register(app: Flask) -> None:
     app.cli.add_command(seed_admin)
     app.cli.add_command(import_jekyll)
     app.cli.add_command(create_user)
+    app.cli.add_command(rerender)
 
 
 @click.command("seed-admin")
@@ -62,6 +64,45 @@ def create_user(email: str, name: str, role: str, password: str | None) -> None:
     db.session.add(user)
     db.session.commit()
     click.echo(f"Created {role} {email} with password: {password}")
+
+
+@click.command("rerender")
+@click.option("--dry-run", is_flag=True, help="Report what would change and stop.")
+def rerender(dry_run: bool) -> None:
+    """Re-render every article's HTML from its Markdown.
+
+    `body_html` is derived, so a fix to the render pipeline only reaches text
+    that was already saved once it is re-rendered. Nothing else about the
+    article changes — no new version, no revision, no edit timestamp.
+    """
+    from .markdown import render_markdown
+    from .models import Article
+
+    changed = 0
+    articles = db.session.scalars(select(Article)).all()
+    for article in articles:
+        fresh = render_markdown(article.body_markdown)
+        if fresh != article.body_html:
+            changed += 1
+            click.echo(f"  {'would update' if dry_run else 'updated'}  {article.slug}")
+            if not dry_run:
+                # Setting updated_at explicitly suppresses the onupdate default.
+                # Nothing about the article really changed, and this timestamp is
+                # the sitemap's lastmod — re-rendering must not tell crawlers
+                # that every article was edited today.
+                touched = article.updated_at
+                article.body_html = fresh
+                article.updated_at = touched
+                # Re-assigning the same value leaves the attribute clean, which
+                # would drop it from the UPDATE and let onupdate win anyway.
+                flag_modified(article, "updated_at")
+
+    if dry_run:
+        db.session.rollback()
+        click.echo(f"Dry run: {changed} of {len(articles)} articles would change.")
+        return
+    db.session.commit()
+    click.echo(f"Re-rendered {changed} of {len(articles)} articles.")
 
 
 @click.command("import-jekyll")

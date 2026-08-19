@@ -10,7 +10,7 @@ readers get. See plans/assembly-flask-rewrite.md §2.
 from __future__ import annotations
 
 import re
-from html import escape
+from html import escape, unescape
 
 import nh3
 from markdown_it import MarkdownIt
@@ -98,7 +98,10 @@ def _media_for_src(src: str):
 
 def _enhance_img(match: re.Match[str]) -> str:
     tag = match.group(0)
-    attrs = dict(_ATTR.findall(tag))
+    # These values come out of already-rendered HTML, so they are escaped.
+    # Decode them here and escape exactly once on the way back out — otherwise
+    # an apostrophe becomes a visible &#x27; and an & in a URL breaks the src.
+    attrs = {key: unescape(value) for key, value in _ATTR.findall(tag)}
     src = attrs.get("src", "")
 
     attrs.setdefault("loading", "lazy")
@@ -125,8 +128,9 @@ def _enhance_img(match: re.Match[str]) -> str:
 
 def _wrap_standalone_img(match: re.Match[str]) -> str:
     tag = match.group(1)
-    alt = dict(_ATTR.findall(tag)).get("alt", "").strip()
-    caption = f"<figcaption>{escape(alt)}</figcaption>" if alt else ""
+    # Same again: the alt attribute is escaped, and the caption is text.
+    alt = unescape(dict(_ATTR.findall(tag)).get("alt", "")).strip()
+    caption = f"<figcaption>{escape(alt, quote=False)}</figcaption>" if alt else ""
     return f'<figure class="figure">{tag}{caption}</figure>'
 
 
