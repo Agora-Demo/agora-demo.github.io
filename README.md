@@ -149,6 +149,19 @@ pagination rather than content — change `SYSTEM_PROMPT` in `app/pdf_import.py`
 A transcription is a starting point: it lands as an unsaved draft for someone to read against
 the original.
 
+**Reasoning models need care here.** A model that thinks before answering spends the *same*
+output budget on the thinking, so a dense page can use it all up and come back cut off. With
+`hosted_vllm/qwen3.5-9b` and a 4096-token budget, a page of references produced 11,000 characters
+of reasoning and 272 characters of transcript. `LITELLM_DISABLE_THINKING=auto` (the default)
+notices this on the first page that shows reasoning and asks the model to stop thinking for the
+rest of the job — which on that model returned full pages, in a third of the tokens and half the
+time. The hint is the vLLM/Qwen `chat_template_kwargs` convention and is dropped automatically if
+an endpoint does not recognise it.
+
+A page that is *still* cut off after that keeps whatever came back and is marked in place with
+`> [Page N is incomplete …]`, counted on the job, and reported in the editor. A transcription
+never silently loses text.
+
 **Collaboration.** Everyone sees everything. Authors write and submit for review; editors
 publish and can trash; admins manage accounts and delete permanently. Every save files a
 revision with a diff and one-click restore. If someone else saved while you were editing, your

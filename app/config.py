@@ -45,7 +45,17 @@ class Config:
     LITELLM_API_BASE = os.environ.get("LITELLM_API_BASE", "").strip() or None
     LITELLM_API_KEY = os.environ.get("LITELLM_API_KEY", "").strip() or None
     LITELLM_MAX_TOKENS = int(os.environ.get("LITELLM_MAX_TOKENS", "4096"))
+    # Retried with this much room when a page still comes back cut off. Kept
+    # modest because many endpoints refuse a budget larger than their context.
+    LITELLM_MAX_TOKENS_CEILING = int(os.environ.get("LITELLM_MAX_TOKENS_CEILING", "8192"))
     LITELLM_TIMEOUT = int(os.environ.get("LITELLM_TIMEOUT", "120"))
+    # Reasoning models spend the same output budget on thinking, which can leave
+    # nothing for a dense page. "auto" works it out from the first page that runs
+    # short; "1" always asks for no thinking; "0" never does.
+    LITELLM_DISABLE_THINKING = {
+        "1": True, "true": True, "yes": True,
+        "0": False, "false": False, "no": False,
+    }.get(os.environ.get("LITELLM_DISABLE_THINKING", "auto").strip().lower(), "auto")
     # Send each page as an image (best fidelity, needs a vision model). Falls
     # back to the extracted text automatically when a page has no image or the
     # model rejects images.

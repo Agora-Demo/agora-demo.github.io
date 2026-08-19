@@ -431,6 +431,8 @@ class PdfImport(db.Model):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default=IMPORT_PENDING, index=True)
     total_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     completed_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Pages the model could not finish; the draft marks each one in place.
+    incomplete_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
     error: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

@@ -669,8 +669,10 @@ def _litellm_settings() -> dict:
         "api_base": current_app.config["LITELLM_API_BASE"],
         "api_key": current_app.config["LITELLM_API_KEY"],
         "max_tokens": current_app.config["LITELLM_MAX_TOKENS"],
+        "max_tokens_ceiling": current_app.config["LITELLM_MAX_TOKENS_CEILING"],
         "timeout": current_app.config["LITELLM_TIMEOUT"],
         "vision": current_app.config["PDF_IMPORT_VISION"],
+        "disable_thinking": current_app.config["LITELLM_DISABLE_THINKING"],
     }
 
 
@@ -691,12 +693,20 @@ def _run_pdf_import(app, job_id: int, data: bytes) -> None:
             db.session.commit()
 
             settings = _litellm_settings()
+            # Shared across pages so what we learn about this endpoint on the
+            # first page is applied to the rest.
+            state: dict = {}
             transcribed: list[str] = []
+            incomplete = 0
             for page in pages:
-                transcribed.append(transcribe_page(page, len(pages), settings))
+                result = transcribe_page(page, len(pages), settings, state)
+                transcribed.append(result.text)
+                if result.truncated:
+                    incomplete += 1
                 # Commit per page so the browser sees progress and a crash keeps
                 # whatever was already read.
                 job.completed_pages = page.number
+                job.incomplete_pages = incomplete
                 job.markdown = combine(transcribed)
                 job.updated_at = utcnow()
                 db.session.commit()
@@ -790,6 +800,7 @@ def api_pdf_import_status(job_id: int):
         "status": job.status,
         "completed_pages": job.completed_pages,
         "total_pages": job.total_pages,
+        "incomplete_pages": job.incomplete_pages,
         "progress": job.progress,
         "error": job.error,
     }

@@ -249,8 +249,14 @@
           .then(function (job) {
             if (job.status === "done") {
               insertAtCursor(job.markdown || "");
-              finish(job.completed_pages + " page" + (job.completed_pages === 1 ? "" : "s") +
-                     " added at your cursor. Check it against the original.");
+              var added = job.completed_pages + " page" + (job.completed_pages === 1 ? "" : "s") +
+                          " added at your cursor.";
+              if (job.incomplete_pages) {
+                // Never let a cut-off page pass as a finished one.
+                added += " " + job.incomplete_pages + " of them could not be finished and " +
+                         (job.incomplete_pages === 1 ? "is" : "are") + " marked in the text.";
+              }
+              finish(added + " Check it against the original.");
             } else if (job.status === "failed") {
               finish(job.error || "The import failed.");
             } else {

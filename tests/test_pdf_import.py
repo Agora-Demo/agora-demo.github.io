@@ -131,7 +131,8 @@ def test_a_page_is_sent_with_its_image_and_text(monkeypatch):
     page = PdfPage(number=2, text="The text layer.", image_png=b"\x89PNG\r\n\x1a\nfake")
     out = transcribe_page(page, 5, {"model": "gpt-4o-mini", "vision": True})
 
-    assert out == "## Read back"
+    assert out.text == "## Read back"
+    assert not out.truncated
     assert captured["model"] == "gpt-4o-mini"
     assert captured["temperature"] == 0
     content = captured["messages"][1]["content"]
@@ -157,7 +158,7 @@ def test_a_model_without_vision_falls_back_to_the_text_layer(monkeypatch):
     monkeypatch.setattr(litellm, "completion", fake_completion)
 
     page = PdfPage(number=1, text="Readable text.", image_png=b"fake-image")
-    assert transcribe_page(page, 1, {"model": "some-text-model", "vision": True}) == "from text"
+    assert transcribe_page(page, 1, {"model": "some-text-model", "vision": True}).text == "from text"
     assert len(calls) == 2  # tried the image, then the text
 
 
@@ -321,3 +322,150 @@ def _wait_for(job_id: int, seconds: float = 10.0) -> None:
             return
         time.sleep(0.05)
     raise AssertionError("the import never finished")
+
+
+# ------------------------------------------- pages the model cannot finish
+#
+# The bug these cover: a reasoning model spends the same output budget on
+# thinking as on the answer, so a dense page came back cut off — and nothing
+# noticed, because finish_reason was never read. Whole pages went missing from
+# a job that reported "done".
+
+
+def fake_choice(content, finish_reason="stop", reasoning=""):
+    message = type("M", (), {"content": content, "reasoning_content": reasoning})()
+    choice = type("C", (), {"message": message, "finish_reason": finish_reason})()
+    return type("R", (), {"choices": [choice]})()
+
+
+def test_a_cut_off_page_is_retried_without_thinking(monkeypatch):
+    calls = []
+
+    def fake_completion(**kwargs):
+        calls.append(kwargs)
+        if "extra_body" not in kwargs:
+            # Thinking ate the budget: a stub of an answer, stopped by length.
+            return fake_choice("The opening senten", finish_reason="length", reasoning="x" * 11000)
+        return fake_choice("The opening sentence, and all the rest of the page.")
+
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", fake_completion)
+
+    page = PdfPage(number=13, text="A dense page.", image_png=b"img")
+    result = transcribe_page(page, 15, {"model": "m", "vision": True, "disable_thinking": "auto"}, {})
+
+    assert not result.truncated
+    assert result.text.endswith("rest of the page.")
+    assert len(calls) == 2
+    assert calls[1]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def test_the_lesson_is_applied_to_every_later_page(monkeypatch):
+    """One page pays for the discovery; the rest go straight to the fix."""
+    calls = []
+
+    def fake_completion(**kwargs):
+        calls.append(kwargs)
+        if "extra_body" not in kwargs:
+            return fake_choice("cut", finish_reason="length", reasoning="x" * 9000)
+        return fake_choice("full page")
+
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", fake_completion)
+
+    state: dict = {}
+    settings = {"model": "m", "vision": True, "disable_thinking": "auto"}
+    for number in (1, 2, 3):
+        assert transcribe_page(PdfPage(number, "text", b"img"), 3, settings, state).text == "full page"
+
+    # Page one needed two calls; pages two and three needed one each.
+    assert len(calls) == 4
+    assert all("extra_body" in call for call in calls[1:])
+
+
+def test_thinking_is_disabled_as_soon_as_it_is_seen_even_without_truncation(monkeypatch):
+    """Page 12 fitted with one sentence to spare — do not wait for page 13 to fail."""
+    calls = []
+
+    def fake_completion(**kwargs):
+        calls.append(kwargs)
+        return fake_choice("a page", reasoning="x" * 8000 if "extra_body" not in kwargs else "")
+
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", fake_completion)
+
+    state: dict = {}
+    settings = {"model": "m", "vision": True, "disable_thinking": "auto"}
+    transcribe_page(PdfPage(1, "t", b"img"), 2, settings, state)
+    transcribe_page(PdfPage(2, "t", b"img"), 2, settings, state)
+
+    assert "extra_body" not in calls[0]
+    assert "extra_body" in calls[1]
+
+
+def test_an_endpoint_that_rejects_the_hint_carries_on_without_it(monkeypatch):
+    def fake_completion(**kwargs):
+        if "extra_body" in kwargs:
+            raise RuntimeError("Unrecognized request argument: chat_template_kwargs")
+        return fake_choice("plain answer")
+
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", fake_completion)
+
+    state = {"no_thinking": True}  # as if learned from an earlier page
+    result = transcribe_page(PdfPage(2, "t", b"img"), 2,
+                             {"model": "m", "vision": True, "disable_thinking": "auto"}, state)
+
+    assert result.text == "plain answer"
+    assert state["no_thinking"] is False
+
+
+def test_a_page_that_stays_cut_off_is_marked_rather_than_pretended_complete(monkeypatch):
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion",
+                        lambda **k: fake_choice("only the first half", finish_reason="length"))
+
+    result = transcribe_page(PdfPage(7, "t", b"img"), 9,
+                             {"model": "m", "vision": True, "disable_thinking": "auto"}, {})
+
+    assert result.truncated
+    assert "only the first half" in result.text
+    assert "Page 7 is incomplete" in result.text
+
+
+def test_inline_thinking_blocks_are_stripped(monkeypatch):
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion",
+                        lambda **k: fake_choice("<think>weighing it up</think>\n\n## The heading"))
+
+    result = transcribe_page(PdfPage(1, "t", None), 1, {"model": "m", "vision": False}, {})
+    assert result.text == "## The heading"
+
+
+def test_incomplete_pages_are_counted_on_the_job(client, editor, login, configured, pdf_two_pages, monkeypatch):
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion",
+                        lambda **k: fake_choice("half a page", finish_reason="length"))
+
+    login(editor)
+    job_id = client.post(
+        "/admin/api/pdf-import",
+        data={"file": (io.BytesIO(pdf_two_pages), "report.pdf")},
+        content_type="multipart/form-data",
+    ).get_json()["id"]
+
+    _wait_for(job_id)
+    job = _db.session.get(PdfImport, job_id)
+    assert job.status == IMPORT_DONE
+    assert job.incomplete_pages == 2
+    assert job.markdown.count("is incomplete") == 2
+
+    payload = client.get(f"/admin/api/pdf-import/{job_id}").get_json()
+    assert payload["incomplete_pages"] == 2
