@@ -131,6 +131,24 @@ Every chart also ships its datapoints as a table, visible without JavaScript and
 accessibility tree afterwards, so feeds, crawlers, and screen readers always get real numbers.
 The look is not configurable per chart: one house theme keeps every dispatch consistent.
 
+**Starting from a PDF** — upload one in the editor's "Start from a PDF" panel and each page is
+sent to a model through [LiteLLM](https://docs.litellm.ai), asked to reproduce that page as
+Markdown rather than summarise it, and the result is dropped in at your cursor. Pages are sent
+as images by default so layout, tables, and scans survive; the extracted text rides along as a
+spelling hint, and stands in on its own if the model has no vision. Reading runs in the
+background with per-page progress, so a long PDF never ties up a request.
+
+Set `LITELLM_MODEL` to switch it on — anything LiteLLM understands (`openai/gpt-4o-mini`,
+`anthropic/claude-sonnet-4-5`, `gemini/gemini-2.0-flash`, `ollama/llama3.2-vision` with
+`LITELLM_API_BASE`). Leave it unset and the panel says so instead of failing. Limits and
+behaviour: `PDF_IMPORT_MAX_PAGES` (30), `PDF_IMPORT_MAX_MB` (25), `PDF_IMPORT_VISION`,
+`LITELLM_MAX_TOKENS`, `LITELLM_TIMEOUT`, `LITELLM_API_KEY`, `LITELLM_API_BASE`.
+
+The prompt drops running headers, footers, and page numbers, since those are artefacts of
+pagination rather than content — change `SYSTEM_PROMPT` in `app/pdf_import.py` if you want them.
+A transcription is a starting point: it lands as an unsaved draft for someone to read against
+the original.
+
 **Collaboration.** Everyone sees everything. Authors write and submit for review; editors
 publish and can trash; admins manage accounts and delete permanently. Every save files a
 revision with a diff and one-click restore. If someone else saved while you were editing, your

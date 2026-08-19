@@ -37,8 +37,26 @@ class Config:
     SITE_TAGLINE = "Democracy is a practice."
 
     MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "10"))
-    # Leave headroom above the image cap for the rest of the multipart body.
-    MAX_CONTENT_LENGTH = (MAX_UPLOAD_MB + 1) * 1024 * 1024
+
+    # --- PDF import -------------------------------------------------------
+    # Turning a PDF into Markdown, one page at a time, through LiteLLM.
+    # Unset LITELLM_MODEL disables the feature and says so in the editor.
+    LITELLM_MODEL = os.environ.get("LITELLM_MODEL", "").strip()
+    LITELLM_API_BASE = os.environ.get("LITELLM_API_BASE", "").strip() or None
+    LITELLM_API_KEY = os.environ.get("LITELLM_API_KEY", "").strip() or None
+    LITELLM_MAX_TOKENS = int(os.environ.get("LITELLM_MAX_TOKENS", "4096"))
+    LITELLM_TIMEOUT = int(os.environ.get("LITELLM_TIMEOUT", "120"))
+    # Send each page as an image (best fidelity, needs a vision model). Falls
+    # back to the extracted text automatically when a page has no image or the
+    # model rejects images.
+    PDF_IMPORT_VISION = os.environ.get("PDF_IMPORT_VISION", "1") not in ("0", "false", "no")
+    PDF_IMPORT_MAX_PAGES = int(os.environ.get("PDF_IMPORT_MAX_PAGES", "30"))
+    PDF_IMPORT_MAX_MB = int(os.environ.get("PDF_IMPORT_MAX_MB", "25"))
+    # A job whose worker died is not left running forever.
+    PDF_IMPORT_STALE_MINUTES = int(os.environ.get("PDF_IMPORT_STALE_MINUTES", "15"))
+
+    # Leave headroom above the largest upload for the rest of the multipart body.
+    MAX_CONTENT_LENGTH = (max(MAX_UPLOAD_MB, PDF_IMPORT_MAX_MB) + 1) * 1024 * 1024
 
     # Sessions live in signed cookies: the app must stay stateless across the
     # replicas Atlasflow rolls out.

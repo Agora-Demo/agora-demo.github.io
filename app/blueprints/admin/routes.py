@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import secrets
+from datetime import timedelta
 from difflib import unified_diff
 from functools import wraps
+from threading import Thread
 from urllib.parse import urlencode
 
 from flask import (
@@ -26,12 +28,25 @@ from ...extensions import db
 from ...markdown import render_bio, render_markdown
 from ...media import UploadError, delete_media, humanize_bytes, process_upload, references_to, search_media
 from ...merge import has_conflict_markers, merge_edit, normalize_newlines
+from ...pdf_import import (
+    PdfImportError,
+    combine,
+    count_pages,
+    extract_pages,
+    looks_like_pdf,
+    transcribe_page,
+)
 from ...models import (
     Article,
     ArticleRevision,
     Category,
     Media,
+    IMPORT_DONE,
+    IMPORT_FAILED,
+    IMPORT_PENDING,
+    IMPORT_RUNNING,
     MemberProfile,
+    PdfImport,
     Principle,
     ROLE_ADMIN,
     ROLES,
@@ -643,6 +658,144 @@ def api_media_upload():
             "reused": not created,
         }
     )
+
+
+# --------------------------------------------------------------- pdf import
+
+
+def _litellm_settings() -> dict:
+    return {
+        "model": current_app.config["LITELLM_MODEL"],
+        "api_base": current_app.config["LITELLM_API_BASE"],
+        "api_key": current_app.config["LITELLM_API_KEY"],
+        "max_tokens": current_app.config["LITELLM_MAX_TOKENS"],
+        "timeout": current_app.config["LITELLM_TIMEOUT"],
+        "vision": current_app.config["PDF_IMPORT_VISION"],
+    }
+
+
+def _run_pdf_import(app, job_id: int, data: bytes) -> None:
+    """Read the PDF page by page in a worker thread, recording progress as it goes."""
+    with app.app_context():
+        job = db.session.get(PdfImport, job_id)
+        if job is None:
+            return
+        try:
+            pages = extract_pages(
+                data,
+                max_pages=app.config["PDF_IMPORT_MAX_PAGES"],
+                with_images=app.config["PDF_IMPORT_VISION"],
+            )
+            job.total_pages = len(pages)
+            job.status = IMPORT_RUNNING
+            db.session.commit()
+
+            settings = _litellm_settings()
+            transcribed: list[str] = []
+            for page in pages:
+                transcribed.append(transcribe_page(page, len(pages), settings))
+                # Commit per page so the browser sees progress and a crash keeps
+                # whatever was already read.
+                job.completed_pages = page.number
+                job.markdown = combine(transcribed)
+                job.updated_at = utcnow()
+                db.session.commit()
+
+            job.status = IMPORT_DONE
+            db.session.commit()
+
+        except PdfImportError as exc:
+            db.session.rollback()
+            _fail_job(job_id, str(exc))
+        except Exception as exc:  # noqa: BLE001 - never leave a job hanging
+            app.logger.exception("PDF import %s failed", job_id)
+            db.session.rollback()
+            _fail_job(job_id, f"Something went wrong reading the PDF: {exc}"[:400])
+
+
+def _fail_job(job_id: int, message: str) -> None:
+    job = db.session.get(PdfImport, job_id)
+    if job is not None:
+        job.status = IMPORT_FAILED
+        job.error = message[:500]
+        db.session.commit()
+
+
+@admin_bp.route("/api/pdf-import", methods=["POST"])
+def api_pdf_import():
+    if not current_app.config["LITELLM_MODEL"]:
+        return jsonify({"error": "PDF import is not configured. Set LITELLM_MODEL."}), 503
+
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return jsonify({"error": "No file was received."}), 400
+
+    data = upload.read()
+    limit_mb = current_app.config["PDF_IMPORT_MAX_MB"]
+    if len(data) > limit_mb * 1024 * 1024:
+        return jsonify({"error": f"That PDF is over the {limit_mb} MB limit."}), 413
+    if not looks_like_pdf(data):
+        return jsonify({"error": "That file is not a PDF."}), 400
+
+    try:
+        total = count_pages(data)
+    except PdfImportError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    max_pages = current_app.config["PDF_IMPORT_MAX_PAGES"]
+    job = PdfImport(
+        filename=upload.filename[:255],
+        status=IMPORT_PENDING,
+        total_pages=min(total, max_pages),
+        created_by_id=current_user.id,
+    )
+    db.session.add(job)
+    db.session.commit()
+
+    thread = Thread(
+        target=_run_pdf_import,
+        args=(current_app._get_current_object(), job.id, data),
+        daemon=True,
+        name=f"pdf-import-{job.id}",
+    )
+    thread.start()
+
+    return jsonify(
+        {
+            "id": job.id,
+            "total_pages": job.total_pages,
+            "pages_in_file": total,
+            "truncated": total > max_pages,
+        }
+    )
+
+
+@admin_bp.route("/api/pdf-import/<int:job_id>")
+def api_pdf_import_status(job_id: int):
+    job = db.session.get(PdfImport, job_id)
+    if job is None or job.created_by_id != current_user.id:
+        # A job is only ever the business of the person who started it.
+        abort(404)
+
+    # A worker whose replica died would otherwise show progress forever.
+    if not job.finished:
+        stale_after = timedelta(minutes=current_app.config["PDF_IMPORT_STALE_MINUTES"])
+        if utcnow() - job.updated_at > stale_after:
+            job.status = IMPORT_FAILED
+            job.error = "The import stopped responding. Try again."
+            db.session.commit()
+
+    payload = {
+        "id": job.id,
+        "status": job.status,
+        "completed_pages": job.completed_pages,
+        "total_pages": job.total_pages,
+        "progress": job.progress,
+        "error": job.error,
+    }
+    if job.status == IMPORT_DONE:
+        payload["markdown"] = job.markdown
+    return jsonify(payload)
 
 
 # -------------------------------------------------------------------- media

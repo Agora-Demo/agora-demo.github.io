@@ -410,6 +410,49 @@ def set_setting(key: str, value: str) -> None:
     row.value = value
 
 
+IMPORT_PENDING = "pending"
+IMPORT_RUNNING = "running"
+IMPORT_DONE = "done"
+IMPORT_FAILED = "failed"
+
+
+class PdfImport(db.Model):
+    """One PDF being turned into Markdown, a page at a time.
+
+    The job lives in the database rather than in memory: the app runs several
+    replicas, and the browser polling for progress may reach a different one
+    than the worker that is doing the reading.
+    """
+
+    __tablename__ = "pdf_imports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=IMPORT_PENDING, index=True)
+    total_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completed_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    created_by: Mapped[Optional[User]] = relationship()
+
+    @property
+    def finished(self) -> bool:
+        return self.status in (IMPORT_DONE, IMPORT_FAILED)
+
+    @property
+    def progress(self) -> int:
+        if not self.total_pages:
+            return 0
+        return round(self.completed_pages / self.total_pages * 100)
+
+    def __repr__(self) -> str:
+        return f"<PdfImport {self.id} {self.status} {self.completed_pages}/{self.total_pages}>"
+
+
 class Subscriber(db.Model):
     """Newsletter signups from the join form. Stored only; no sending in v1."""
 

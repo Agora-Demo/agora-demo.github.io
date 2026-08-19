@@ -207,6 +207,102 @@
     }
   });
 
+  // ---------------------------------------------------------- PDF import
+
+  var pdfPanel = document.getElementById("pdf-import");
+  var pdfInput = document.getElementById("pdf-input");
+
+  if (pdfPanel && pdfInput) {
+    var pdfStatus = document.getElementById("pdf-status");
+    var pdfProgress = document.getElementById("pdf-progress");
+    var pdfBar = document.getElementById("pdf-bar");
+    var polling = null;
+
+    var setPdfStatus = function (message) {
+      if (pdfStatus) pdfStatus.textContent = message;
+    };
+
+    var setProgress = function (done, total, percent) {
+      if (!pdfProgress || !pdfBar) return;
+      pdfProgress.classList.remove("hidden");
+      pdfBar.style.width = (percent || 0) + "%";
+      if (total) setPdfStatus("Reading page " + Math.min(done + 1, total) + " of " + total + "…");
+    };
+
+    var finish = function (message) {
+      window.clearInterval(polling);
+      polling = null;
+      pdfInput.disabled = false;
+      if (pdfProgress) pdfProgress.classList.add("hidden");
+      setPdfStatus(message);
+    };
+
+    var poll = function (jobId) {
+      // The status URL is built for job 0 in the template; swap in the real id.
+      var url = pdfPanel.dataset.statusUrl.replace(/0$/, String(jobId));
+      polling = window.setInterval(function () {
+        fetch(url, { credentials: "same-origin" })
+          .then(function (response) {
+            if (!response.ok) throw new Error("Lost track of the import.");
+            return response.json();
+          })
+          .then(function (job) {
+            if (job.status === "done") {
+              insertAtCursor(job.markdown || "");
+              finish(job.completed_pages + " page" + (job.completed_pages === 1 ? "" : "s") +
+                     " added at your cursor. Check it against the original.");
+            } else if (job.status === "failed") {
+              finish(job.error || "The import failed.");
+            } else {
+              setProgress(job.completed_pages, job.total_pages, job.progress);
+            }
+          })
+          .catch(function (error) {
+            finish(error.message);
+          });
+      }, 2000);
+    };
+
+    pdfInput.addEventListener("change", function () {
+      var file = pdfInput.files && pdfInput.files[0];
+      if (!file) return;
+
+      pdfInput.disabled = true;
+      setPdfStatus("Uploading " + file.name + "…");
+
+      var body = new FormData();
+      body.append("file", file);
+
+      fetch(pdfPanel.dataset.url, {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken },
+        body: body,
+        credentials: "same-origin",
+      })
+        .then(function (response) {
+          return response.json().then(function (payload) {
+            if (!response.ok) throw new Error(payload.error || "The upload failed.");
+            return payload;
+          });
+        })
+        .then(function (job) {
+          if (job.truncated) {
+            setPdfStatus(
+              "That PDF has " + job.pages_in_file + " pages; reading the first " + job.total_pages + "."
+            );
+          }
+          setProgress(0, job.total_pages, 0);
+          poll(job.id);
+        })
+        .catch(function (error) {
+          finish(error.message);
+        })
+        .then(function () {
+          pdfInput.value = "";
+        });
+    });
+  }
+
   // ------------------------------------------------------- leaving unsaved
 
   form.addEventListener("submit", function () {
