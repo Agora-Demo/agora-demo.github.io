@@ -113,8 +113,20 @@ sitemap does not claim every article was edited today.
 
 ## Writing
 
-**Markdown** with a live preview beside the editor. The preview calls the same
-`render_markdown()` the publish step uses, so it is never a rough approximation.
+**Two ways to write, one thing stored.** *Markdown* mode is the split view: source on the left,
+live preview on the right, both from the same `render_markdown()` the publish step uses.
+*Formatted* mode is a toolbar and a document you edit directly — select words and press Bold,
+turn a line into a heading, add a link. Switch whenever; the article is only ever Markdown, and
+the choice is remembered between sessions.
+
+Switching back converts the document to Markdown with the rules in
+[`app/static/js/md-convert.js`](app/static/js/md-convert.js) — and only if you actually edited
+something, so looking at the formatted view never reformats your text. Charts and images are
+single uneditable blocks there and are restored exactly as written, so a round trip never
+reflows chart data or rewrites an image tag. Edit those in Markdown mode.
+
+`npm run test:js` checks that Markdown → HTML → Markdown returns the original, against fixtures
+rendered by the real pipeline (`npm run fixtures` regenerates them after a pipeline change).
 
 **Images** — drag one onto the editor, or paste from the clipboard. The server checks the file
 by its content rather than its name, strips EXIF, deduplicates by hash, generates 400/800/1600px

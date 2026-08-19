@@ -6,11 +6,15 @@
   "scripts": {
     "css:build": "tailwindcss -c tailwind/tailwind.config.js -i tailwind/input.css -o app/static/css/app.css --minify",
     "css:watch": "tailwindcss -c tailwind/tailwind.config.js -i tailwind/input.css -o app/static/css/app.css --watch",
-    "vendor": "cp node_modules/chart.js/dist/chart.umd.js app/static/vendor/chart.umd.js",
-    "build": "npm run css:build && npm run vendor"
+    "vendor": "cp node_modules/chart.js/dist/chart.umd.js app/static/vendor/chart.umd.js && cp node_modules/turndown/dist/turndown.js app/static/vendor/turndown.js",
+    "build": "npm run css:build && npm run vendor",
+    "fixtures": "python3 scripts/make_js_fixtures.py",
+    "test:js": "node tests/js/roundtrip.test.js"
   },
   "devDependencies": {
     "chart.js": "4.4.7",
-    "tailwindcss": "3.4.17"
+    "jsdom": "^29.1.1",
+    "tailwindcss": "3.4.17",
+    "turndown": "7.2.0"
   }
 }

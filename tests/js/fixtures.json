@@ -1,0 +1,57 @@
+[
+  {
+    "name": "headings",
+    "markdown": "## The vote, line by line\n\n### What changed in committee",
+    "html": "<h2>The vote, line by line</h2>\n<h3>What changed in committee</h3>\n"
+  },
+  {
+    "name": "emphasis",
+    "markdown": "The motion passed **unanimously**, which is *not* what anyone expected.",
+    "html": "<p>The motion passed <strong>unanimously</strong>, which is <em>not</em> what anyone expected.</p>\n"
+  },
+  {
+    "name": "link",
+    "markdown": "Read the [full ruling](https://example.org/ruling) before the hearing.",
+    "html": "<p>Read the <a href=\"https://example.org/ruling\" rel=\"nofollow noopener noreferrer\">full ruling</a> before the hearing.</p>\n"
+  },
+  {
+    "name": "bullets",
+    "markdown": "- Automatic registration\n- Same-day registration\n- Restored rights",
+    "html": "<ul>\n<li>Automatic registration</li>\n<li>Same-day registration</li>\n<li>Restored rights</li>\n</ul>\n"
+  },
+  {
+    "name": "numbered",
+    "markdown": "1. File the request\n2. Wait 20 days\n3. Publish what comes back",
+    "html": "<ol>\n<li>File the request</li>\n<li>Wait 20 days</li>\n<li>Publish what comes back</li>\n</ol>\n"
+  },
+  {
+    "name": "quote",
+    "markdown": "> Secrecy protects the ballot, never the process.",
+    "html": "<blockquote>\n<p>Secrecy protects the ballot, never the process.</p>\n</blockquote>\n"
+  },
+  {
+    "name": "inline code",
+    "markdown": "Use `sslmode=require` in the connection string.",
+    "html": "<p>Use <code>sslmode=require</code> in the connection string.</p>\n"
+  },
+  {
+    "name": "image",
+    "markdown": "![A crowd outside the statehouse](/media/8/rally.jpg)",
+    "html": "<figure class=\"figure\"><img src=\"/media/8/rally.jpg\" alt=\"A crowd outside the statehouse\" loading=\"lazy\" decoding=\"async\"><figcaption>A crowd outside the statehouse</figcaption></figure>\n"
+  },
+  {
+    "name": "chart",
+    "markdown": "```chart\ntype: line\ntitle: Members by year\nx: [2023, 2024]\nseries:\n  - name: Members\n    data: [143000, 198000]\n```",
+    "html": "<figure class=\"chart\" data-chart=\"{&quot;type&quot;:&quot;line&quot;,&quot;title&quot;:&quot;Members by year&quot;,&quot;labels&quot;:[&quot;2023&quot;,&quot;2024&quot;],&quot;series&quot;:[{&quot;name&quot;:&quot;Members&quot;,&quot;data&quot;:[143000.0,198000.0]}],&quot;xLabel&quot;:&quot;&quot;,&quot;yLabel&quot;:&quot;&quot;,&quot;stacked&quot;:false}\" data-chart-source=\"type: line\ntitle: Members by year\nx: [2023, 2024]\nseries:\n  - name: Members\n    data: [143000, 198000]\"><figcaption class=\"chart-title\">Members by year</figcaption><div class=\"chart-canvas\"></div><table class=\"chart-fallback\"><caption>Members by year</caption><thead><tr><th scope=\"col\">Series</th><th scope=\"col\">2023</th><th scope=\"col\">2024</th></tr></thead><tbody><tr><th scope=\"row\">Members</th><td>143000</td><td>198000</td></tr></tbody></table></figure>"
+  },
+  {
+    "name": "nested list",
+    "markdown": "- Voting\n  - Registration\n  - Access\n- Transparency",
+    "html": "<ul>\n<li>Voting\n<ul>\n<li>Registration</li>\n<li>Access</li>\n</ul>\n</li>\n<li>Transparency</li>\n</ul>\n"
+  },
+  {
+    "name": "mixed",
+    "markdown": "## Turnout\n\nTurnout rose in **every** county we watched.\n\n```chart\ntype: bar\nx: [A, B]\nseries:\n  - name: Count\n    data: [3, 4]\n```\n\n![The queue at dawn](/media/2/queue.jpg)\n\n> It held all day.\n\n- One\n- Two",
+    "html": "<h2>Turnout</h2>\n<p>Turnout rose in <strong>every</strong> county we watched.</p>\n<figure class=\"chart\" data-chart=\"{&quot;type&quot;:&quot;bar&quot;,&quot;title&quot;:&quot;&quot;,&quot;labels&quot;:[&quot;A&quot;,&quot;B&quot;],&quot;series&quot;:[{&quot;name&quot;:&quot;Count&quot;,&quot;data&quot;:[3.0,4.0]}],&quot;xLabel&quot;:&quot;&quot;,&quot;yLabel&quot;:&quot;&quot;,&quot;stacked&quot;:false}\" data-chart-source=\"type: bar\nx: [A, B]\nseries:\n  - name: Count\n    data: [3, 4]\"><div class=\"chart-canvas\"></div><table class=\"chart-fallback\"><thead><tr><th scope=\"col\">Series</th><th scope=\"col\">A</th><th scope=\"col\">B</th></tr></thead><tbody><tr><th scope=\"row\">Count</th><td>3</td><td>4</td></tr></tbody></table></figure><figure class=\"figure\"><img src=\"/media/2/queue.jpg\" alt=\"The queue at dawn\" loading=\"lazy\" decoding=\"async\"><figcaption>The queue at dawn</figcaption></figure>\n<blockquote>\n<p>It held all day.</p>\n</blockquote>\n<ul>\n<li>One</li>\n<li>Two</li>\n</ul>\n"
+  }
+]

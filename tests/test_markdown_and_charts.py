@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from html.parser import HTMLParser
 
 import pytest
 
@@ -166,3 +167,43 @@ def test_decoding_alt_text_cannot_break_out_of_the_tag(alt):
     names = {name.lower() for name, _ in re.findall(r'(\w[\w-]*)="([^"]*)"', tag)}
     assert not any(name.startswith("on") for name in names), names
     assert names <= {"src", "alt", "title", "loading", "decoding", "srcset", "sizes", "width", "height", "class"}
+
+
+def test_a_chart_keeps_its_source_for_the_round_trip():
+    """The formatted editor puts this back verbatim rather than reformatting data."""
+    source = "type: line\ntitle: Members by year\nx: [2023, 2024]\nseries:\n  - name: Members\n    data: [143000, 198000]"
+    html = render_markdown(f"```chart\n{source}\n```")
+
+    assert "data-chart-source=" in html
+    stored = re.search(r'data-chart-source="([^"]*)"', html).group(1)
+    from html import unescape
+
+    assert unescape(stored) == source
+
+
+def test_the_chart_source_survives_the_sanitiser_without_becoming_markup():
+    """Markup written inside chart data must stay data.
+
+    Checked by parsing rather than by string search: `<` inside a quoted
+    attribute value is ordinary text, so the raw HTML legitimately *contains*
+    "<script" while no script element exists. What matters is what a parser
+    builds.
+    """
+    html = render_markdown(
+        '```chart\ntype: line\ntitle: "</figure><script>x</script>"\n'
+        "x: [1]\nseries:\n  - name: A\n    data: [2]\n```"
+    )
+
+    class Tags(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.tags: list[str] = []
+
+        def handle_starttag(self, tag, attrs):
+            self.tags.append(tag)
+
+    parser = Tags()
+    parser.feed(html)
+
+    assert parser.tags.count("script") == 0
+    assert parser.tags.count("figure") == 1

@@ -32,7 +32,7 @@ ALLOWED_ATTRIBUTES = {
     # `rel` is owned by the sanitizer's link_rel below, not listed here.
     "a": {"href", "title"},
     "img": {"src", "alt", "title", "width", "height", "loading", "decoding", "srcset", "sizes", "class"},
-    "figure": {"class", "data-chart"},
+    "figure": {"class", "data-chart", "data-chart-source"},
     "figcaption": {"class"},
     "div": {"class"},
     "span": {"class"},

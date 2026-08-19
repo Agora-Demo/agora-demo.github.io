@@ -102,7 +102,37 @@
   </div>
   {% endif %}
 
-  <div class="grid lg:grid-cols-2 lg:divide-x divide-near border-b border-near min-h-[60vh]">
+  <div class="border-b border-near px-6 py-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+    <div class="flex items-center gap-2" role="group" aria-label="Editing mode">
+      <span class="text-[11px] font-semibold uppercase tracking-[0.15em] text-near/40 mr-1">Write in</span>
+      <button type="button" data-mode-button="markdown" aria-pressed="true"
+              class="border border-near px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] transition">Markdown</button>
+      <button type="button" data-mode-button="rich" aria-pressed="false"
+              class="border border-near px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] transition">Formatted</button>
+    </div>
+
+    {# Only meaningful in formatted mode; hidden with the pane. #}
+    <div id="rich-toolbar" class="hidden flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.15em]"
+         role="toolbar" aria-label="Formatting">
+      <button type="button" data-rich-action="bold" title="Bold (Ctrl-B)" class="rich-tool font-extrabold">B</button>
+      <button type="button" data-rich-action="italic" title="Italic (Ctrl-I)" class="rich-tool italic font-serif">I</button>
+      <span class="w-px h-5 bg-near/20 mx-1" aria-hidden="true"></span>
+      <button type="button" data-rich-action="h2" title="Heading" class="rich-tool">H2</button>
+      <button type="button" data-rich-action="h3" title="Smaller heading" class="rich-tool">H3</button>
+      <button type="button" data-rich-action="quote" title="Quote" class="rich-tool">&ldquo;&rdquo;</button>
+      <span class="w-px h-5 bg-near/20 mx-1" aria-hidden="true"></span>
+      <button type="button" data-rich-action="ul" title="Bulleted list" class="rich-tool">List</button>
+      <button type="button" data-rich-action="ol" title="Numbered list" class="rich-tool">1. List</button>
+      <span class="w-px h-5 bg-near/20 mx-1" aria-hidden="true"></span>
+      <button type="button" data-rich-action="link" title="Add a link" class="rich-tool">Link</button>
+      <button type="button" data-rich-action="unlink" title="Remove the link" class="rich-tool">Unlink</button>
+      <button type="button" data-rich-action="code" title="Inline code" class="rich-tool font-mono">code</button>
+    </div>
+
+    <span id="rich-status" class="text-sm text-near/50" role="status" aria-live="polite"></span>
+  </div>
+
+  <div id="editor-panes" class="grid lg:grid-cols-2 lg:divide-x divide-near border-b border-near min-h-[60vh]">
     <div class="flex flex-col" id="editor-pane">
       <div class="px-6 py-2 border-b border-near flex items-center justify-between gap-4 text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
         <span class="flex items-center gap-4">
@@ -119,7 +149,17 @@
                 placeholder="Write the dispatch…">{{ form.body_markdown.data or '' }}</textarea>
     </div>
 
-    <div class="flex flex-col bg-off">
+    <div class="hidden flex-col" id="rich-pane">
+      <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
+        <span>Formatted</span>
+        <span class="text-near/40 normal-case tracking-normal">Charts and images stay whole — edit those in Markdown</span>
+      </div>
+      <div id="rich-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true"
+           aria-label="Article body, formatted"
+           class="flex-1 px-6 py-5 prose-agora overflow-y-auto max-h-[80vh] focus:outline-none"></div>
+    </div>
+
+    <div class="flex flex-col bg-off" id="preview-pane">
       <div class="px-6 py-2 border-b border-near flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.15em] text-near/50">
         <span>Preview</span>
         <span id="preview-status" class="text-near/40 normal-case tracking-normal" role="status" aria-live="polite"></span>
@@ -258,6 +298,9 @@ series:
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/turndown.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/md-convert.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/rich.js') }}" defer></script>
 {% endblock %}

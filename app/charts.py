@@ -153,12 +153,18 @@ def _fallback_table(spec: dict[str, Any]) -> str:
     )
 
 
-def chart_figure_html(spec: dict[str, Any]) -> str:
-    """Figure carrying the validated payload, plus the data table fallback."""
+def chart_figure_html(spec: dict[str, Any], source: str = "") -> str:
+    """Figure carrying the validated payload, plus the data table fallback.
+
+    `source` is the fence body exactly as it was written. The rich editor treats
+    a chart as one uneditable block and puts this back verbatim when it converts
+    the document to Markdown, so a round trip never reformats someone's data.
+    """
     payload = escape(json.dumps(spec, separators=(",", ":"), ensure_ascii=False), quote=True)
     title = f"<figcaption class='chart-title'>{escape(spec['title'])}</figcaption>" if spec["title"] else ""
+    original = f' data-chart-source="{escape(source.strip(), quote=True)}"' if source.strip() else ""
     return (
-        f"<figure class='chart' data-chart=\"{payload}\">"
+        f"<figure class='chart' data-chart=\"{payload}\"{original}>"
         f"{title}<div class='chart-canvas'></div>{_fallback_table(spec)}"
         "</figure>"
     )
@@ -177,6 +183,6 @@ def chart_error_html(message: str, source: str) -> str:
 
 def render_chart_fence(source: str) -> str:
     try:
-        return chart_figure_html(parse_chart_spec(source))
+        return chart_figure_html(parse_chart_spec(source), source=source)
     except ChartSpecError as exc:
         return chart_error_html(str(exc), source)

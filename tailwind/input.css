@@ -226,6 +226,42 @@
 
   /* ---------------------------------------------------------------- editing */
 
+  /* ------------------------------------------------- the formatted editor */
+
+  /* Formatted mode takes the whole width: the editor is already the preview. */
+  #editor-panes.is-rich {
+    grid-template-columns: 1fr;
+  }
+
+  #editor-panes.is-rich #editor-pane,
+  #editor-panes.is-rich #preview-pane {
+    display: none;
+  }
+
+  .rich-tool {
+    @apply border border-near/30 px-2.5 py-1.5 min-w-[2rem] text-near/70 transition;
+  }
+
+  .rich-tool:hover {
+    @apply bg-near text-off border-near;
+  }
+
+  #rich-body:empty::before {
+    content: "Write the dispatch…";
+    @apply text-near/25;
+  }
+
+  /* Charts and images are single blocks here, not text to be picked apart. */
+  #rich-body [contenteditable="false"] {
+    @apply relative;
+    user-select: none;
+  }
+
+  #rich-body [contenteditable="false"]:hover {
+    outline: 1px dashed theme("colors.volt.DEFAULT");
+    outline-offset: 4px;
+  }
+
   .is-dropping {
     @apply bg-volt/5;
     outline: 2px dashed theme("colors.volt.DEFAULT");
